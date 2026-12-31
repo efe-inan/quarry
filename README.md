@@ -103,7 +103,7 @@ Configured via `next.config.ts` `headers()`:
 | `/studio`, `/studio/:path*` | `'self' 'unsafe-inline' 'wasm-unsafe-eval'` | Adds `worker-src 'self' blob:` for PGlite Web Worker |
 | `/_next/static/:path*` | `'self' 'unsafe-inline' 'wasm-unsafe-eval'` | Required because Chromium Dedicated Workers inherit CSP from their script response header |
 
-Additional headers on all responses: `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, and `poweredByHeader: false`.
+Additional headers on all responses: `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, and `poweredByHeader: false`. (`'unsafe-eval'` is appended strictly when `NODE_ENV === 'development'` for React 19 dev callstack debugging and is never emitted in production.)
 
 ---
 

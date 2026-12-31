@@ -181,7 +181,7 @@ If a `QUERY` or `EXPLAIN` exceeds `timeoutMs + 1500 ms`, `PgWorkerClient` calls 
 | `/studio`, `/studio/:path*` | `'self' 'unsafe-inline' 'wasm-unsafe-eval'` | Adds `worker-src 'self' blob:` |
 | `/_next/static/:path*` | `'self' 'unsafe-inline' 'wasm-unsafe-eval'` | Required because Chromium Dedicated Workers inherit CSP from their script response header |
 
-`connect-src` stays `'self'` unless both `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are configured. Additional headers: `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, plus top-level `poweredByHeader: false`.
+`connect-src` stays `'self'` unless both `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are configured. `'unsafe-eval'` is emitted only when `NODE_ENV === 'development'` for React 19 dev callstack debugging, never in production. Additional headers: `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, plus top-level `poweredByHeader: false`.
 
 ---
 

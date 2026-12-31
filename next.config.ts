@@ -1,5 +1,10 @@
 import type { NextConfig } from 'next';
 
+const isDev = process.env.NODE_ENV === 'development';
+// React 19 uses eval() only in development mode for callstack reconstruction.
+// Production builds never emit 'unsafe-eval'.
+const devEval = isDev ? " 'unsafe-eval'" : '';
+
 const isSupabaseConfigured = Boolean(
   process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 );
@@ -10,7 +15,7 @@ const connectSrc = isSupabaseConfigured
 
 const BASE_CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline'${devEval}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
   "font-src 'self' data:",
@@ -20,11 +25,11 @@ const BASE_CSP = [
   "form-action 'self'",
 ].join('; ');
 
-// /studio requires minimal 'wasm-unsafe-eval' (never 'unsafe-eval') for
-// WebAssembly.compileStreaming of PGlite inside the dedicated Web Worker.
+// /studio requires minimal 'wasm-unsafe-eval' (never 'unsafe-eval' in production)
+// for WebAssembly.compileStreaming of PGlite inside the dedicated Web Worker.
 const STUDIO_CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${devEval}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
   "font-src 'self' data:",
