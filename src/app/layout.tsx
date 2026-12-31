@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { IBM_Plex_Sans, JetBrains_Mono } from 'next/font/google';
 import { cookies } from 'next/headers';
+import { PreferencesProvider } from '@/components/providers/PreferencesProvider';
+import type { Locale, ThemeMode } from '@/i18n';
 import './globals.css';
 
 const ibmPlexSans = IBM_Plex_Sans({
@@ -20,7 +22,24 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: 'Quarry — Browser-Native PostgreSQL Studio',
   description:
-    'In-browser PostgreSQL (WASM) workbench with CRDT multiplayer spatial schema canvas, EXPLAIN ANALYZE diagnostics, and live RLS simulation.',
+    'In-browser PostgreSQL (WASM) workbench with local-first CRDT multiplayer schema canvas, live EXPLAIN ANALYZE diagnostics, and Row-Level Security simulation.',
+  metadataBase: new URL('https://quarry.efeinan.dev'),
+  openGraph: {
+    title: 'Quarry — Browser-Native PostgreSQL Studio',
+    description:
+      'Real PostgreSQL compiled to WebAssembly in a Web Worker, paired with 60fps spatial schema modeling, Yjs CRDT sync, EXPLAIN ANALYZE, and live RLS inspection.',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Quarry — Browser-Native PostgreSQL Studio',
+    description:
+      'Zero-signup PostgreSQL WASM workbench with CRDT multiplayer, EXPLAIN ANALYZE flamegraphs, and RLS simulation.',
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default async function RootLayout({
@@ -29,8 +48,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const cookieStore = await cookies();
-  const locale = cookieStore.get('NEXT_LOCALE')?.value === 'tr' ? 'tr' : 'en';
-  const theme = cookieStore.get('NEXT_THEME')?.value === 'dark' ? 'dark' : 'light';
+  const locale: Locale = cookieStore.get('NEXT_LOCALE')?.value === 'tr' ? 'tr' : 'en';
+  const theme: ThemeMode = cookieStore.get('NEXT_THEME')?.value === 'dark' ? 'dark' : 'light';
 
   return (
     <html
@@ -39,7 +58,11 @@ export default async function RootLayout({
       className={`${ibmPlexSans.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
-      <body className="min-h-dvh antialiased">{children}</body>
+      <body className="min-h-dvh antialiased">
+        <PreferencesProvider initialLocale={locale} initialTheme={theme}>
+          {children}
+        </PreferencesProvider>
+      </body>
     </html>
   );
 }
