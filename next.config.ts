@@ -52,10 +52,17 @@ const SHARED_SECURITY_HEADERS = [
     key: 'Referrer-Policy',
     value: 'strict-origin-when-cross-origin',
   },
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(), microphone=(), geolocation=()',
+  },
 ];
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  turbopack: {
+    root: process.cwd(),
+  },
   async headers() {
     return [
       {
@@ -74,6 +81,16 @@ const nextConfig: NextConfig = {
       },
       {
         source: '/studio/:path*',
+        headers: [
+          ...SHARED_SECURITY_HEADERS,
+          { key: 'Content-Security-Policy', value: STUDIO_CSP },
+        ],
+      },
+      {
+        // Dedicated Web Workers inherit CSP from their script response URL under /_next/static/.
+        // Keeping this rule here lets the PGlite worker run WebAssembly.compileStreaming
+        // while keeping the / HTML document strictly free of 'wasm-unsafe-eval'.
+        source: '/_next/static/:path*',
         headers: [
           ...SHARED_SECURITY_HEADERS,
           { key: 'Content-Security-Policy', value: STUDIO_CSP },

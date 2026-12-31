@@ -307,6 +307,91 @@ export const enMessages = {
       multiplayer: 'Open Split Peer Tab or test Offline sync',
     },
   },
+  landing: {
+    plateIndex: 'PLATE 02 / EFEINAN.DEV',
+    navArchitecture: 'Architecture',
+    navWalkthrough: '60s Walkthrough',
+    navWorkflows: 'Workflows',
+    openStudio: 'Open Live Studio',
+    viewDocs: 'Architecture Spec',
+    heroEyebrow: 'Browser-Native PostgreSQL · WASM + CRDT',
+    heroTitle: 'Real PostgreSQL, visual schema crafting, and multiplayer diagnostics — directly in your tab.',
+    heroSubtitle:
+      'Zero signup, zero API keys, zero mocked SQL. Boot a seeded 13,025-row multi-tenant database in WebAssembly, diagnose live Seq Scans with EXPLAIN ANALYZE, test real RLS row isolation, and merge conflicting CRDT edits offline.',
+    zeroWasmNote: 'This landing route loads 0 KB of PGlite WASM.',
+    stats: {
+      rows: '13,025',
+      rowsLabel: 'Seeded real Postgres rows',
+      csp: '0',
+      cspLabel: 'unsafe-eval directives',
+      peers: 'CRDT',
+      peersLabel: 'Conflict-free local sync',
+      fps: '60 fps',
+      fpsLabel: 'Ref-driven spatial canvas',
+    },
+    blueprint: {
+      title: 'SYSTEM TOPOLOGY — LIVE CLIENT WORKBENCH',
+      uiLayer: 'Main UI Thread',
+      uiDesc: 'Custom Spatial Canvas · EXPLAIN Tree · RLS Inspector',
+      crdtLayer: 'Yjs CRDT + IndexedDB',
+      crdtDesc: 'BroadcastChannel · Offline Partition Gate · Local Undo',
+      workerLayer: 'Dedicated Web Worker',
+      workerDesc: 'Real PostgreSQL (@electric-sql/pglite) · statement_timeout',
+      badge: 'Zero Backend Required',
+    },
+    pillarsTitle: 'Four real engines, zero simulations.',
+    pillars: {
+      wasm: {
+        tag: '01 · RUNTIME',
+        title: 'Real PostgreSQL in WebAssembly',
+        body: 'Runs @electric-sql/pglite inside a dedicated Web Worker via WebAssembly.compileStreaming. Every query, plan tree, and catalog introspection executes live Postgres with 5s timeout and 500-row UI guardrails.',
+      },
+      crdt: {
+        tag: '02 · DISTRIBUTED STATE',
+        title: 'Local-First CRDT Multiplayer',
+        body: 'Models every table, column, relation, index, and policy in flat UUID-keyed Yjs Y.Map collections persisted to IndexedDB. Test live BroadcastChannel sync or disconnect a tab to watch deterministic offline merge.',
+      },
+      explain: {
+        tag: '03 · PERFORMANCE',
+        title: 'EXPLAIN ANALYZE & Benchmark Diff',
+        body: 'Parses real EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) output into interactive plan trees and cost flamegraphs. Flags Seq Scans, Disk Sorts, and row-drift — then applies B-Tree indexes and proves Before/After speedups.',
+      },
+      rls: {
+        tag: '04 · SECURITY',
+        title: 'Live PostgreSQL RLS Simulator',
+        body: 'Switches between postgres, anon, Acme member/owner, and Globex member inside a rolled-back BEGIN … SET LOCAL ROLE … ROLLBACK transaction. Canvas table badges update live with exact visible/total row counts.',
+      },
+    },
+    walkthroughTitle: 'What to test in your first 60 seconds',
+    walkthrough: {
+      step1Title: 'Run slow unindexed query',
+      step1Body: 'Enter /studio and trigger EXPLAIN ANALYZE on 10,000 unindexed usage_events rows to inspect a live Seq Scan.',
+      step2Title: 'Apply suggested B-Tree index',
+      step2Body: 'Click Apply Suggested B-Tree Index to execute real DDL + ANALYZE and verify the Index Scan transition in Benchmark Diff.',
+      step3Title: 'Switch RLS persona',
+      step3Body: 'Toggle between tenant_acme_owner, tenant_acme_member, and anon to watch real row isolation update across tables.',
+      step4Title: 'Open Split Peer Tab',
+      step4Body: 'Sync edits across two live tabs, toggle Simulate Offline, make conflicting changes, and reconnect to converge cleanly.',
+    },
+    workflowsTitle: 'Built for daily schema engineering',
+    workflows: {
+      ddl: {
+        title: 'SQL DDL Importer',
+        body: 'Paste CREATE TABLE, FOREIGN KEY, CREATE INDEX, and CREATE POLICY statements to auto-layout onto the canvas and mount in PGlite.',
+      },
+      diff: {
+        title: 'Migration Differ',
+        body: 'Compare saved snapshots against the current schema with explicit DESTRUCTIVE warnings for drops, narrowing casts, and NOT NULL changes.',
+      },
+      export: {
+        title: '1-Click Codegen',
+        body: 'Export clean PostgreSQL DDL, Drizzle ORM pgTable definitions, Prisma models, Mermaid ER diagrams, and portable JSON snapshots.',
+      },
+    },
+    ctaTitle: 'Inspect the live database workbench now.',
+    ctaBody: 'No login wall. Seeded multi-tenant billing and e-commerce datasets boot locally in your browser.',
+    footerNote: 'Quarry · #02 flagship portfolio project for efeinan.dev, complementing Rota (multi-tenant SaaS & PostgreSQL 17 RLS).',
+  },
 } as const;
 
 type DeepString<T> = {

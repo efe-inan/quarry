@@ -22,7 +22,24 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: 'Quarry — Browser-Native PostgreSQL Studio',
   description:
-    'In-browser PostgreSQL (WASM) workbench with CRDT multiplayer spatial schema canvas, EXPLAIN ANALYZE diagnostics, and live RLS simulation.',
+    'In-browser PostgreSQL (WASM) workbench with local-first CRDT multiplayer schema canvas, live EXPLAIN ANALYZE diagnostics, and Row-Level Security simulation.',
+  metadataBase: new URL('https://quarry.efeinan.dev'),
+  openGraph: {
+    title: 'Quarry — Browser-Native PostgreSQL Studio',
+    description:
+      'Real PostgreSQL compiled to WebAssembly in a Web Worker, paired with 60fps spatial schema modeling, Yjs CRDT sync, EXPLAIN ANALYZE, and live RLS inspection.',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Quarry — Browser-Native PostgreSQL Studio',
+    description:
+      'Zero-signup PostgreSQL WASM workbench with CRDT multiplayer, EXPLAIN ANALYZE flamegraphs, and RLS simulation.',
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default async function RootLayout({
