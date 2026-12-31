@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { IBM_Plex_Sans, JetBrains_Mono } from 'next/font/google';
 import { cookies } from 'next/headers';
+import { PreferencesProvider } from '@/components/providers/PreferencesProvider';
+import type { Locale, ThemeMode } from '@/i18n';
 import './globals.css';
 
 const ibmPlexSans = IBM_Plex_Sans({
@@ -29,8 +31,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const cookieStore = await cookies();
-  const locale = cookieStore.get('NEXT_LOCALE')?.value === 'tr' ? 'tr' : 'en';
-  const theme = cookieStore.get('NEXT_THEME')?.value === 'dark' ? 'dark' : 'light';
+  const locale: Locale = cookieStore.get('NEXT_LOCALE')?.value === 'tr' ? 'tr' : 'en';
+  const theme: ThemeMode = cookieStore.get('NEXT_THEME')?.value === 'dark' ? 'dark' : 'light';
 
   return (
     <html
@@ -39,7 +41,11 @@ export default async function RootLayout({
       className={`${ibmPlexSans.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
-      <body className="min-h-dvh antialiased">{children}</body>
+      <body className="min-h-dvh antialiased">
+        <PreferencesProvider initialLocale={locale} initialTheme={theme}>
+          {children}
+        </PreferencesProvider>
+      </body>
     </html>
   );
 }
