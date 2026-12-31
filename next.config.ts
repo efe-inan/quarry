@@ -1,0 +1,86 @@
+import type { NextConfig } from 'next';
+
+const isSupabaseConfigured = Boolean(
+  process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+);
+
+const connectSrc = isSupabaseConfigured
+  ? "connect-src 'self' https://*.supabase.co wss://*.supabase.co"
+  : "connect-src 'self'";
+
+const BASE_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "font-src 'self' data:",
+  connectSrc,
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
+
+// /studio requires minimal 'wasm-unsafe-eval' (never 'unsafe-eval') for
+// WebAssembly.compileStreaming of PGlite inside the dedicated Web Worker.
+const STUDIO_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "font-src 'self' data:",
+  "worker-src 'self' blob:",
+  connectSrc,
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
+
+const SHARED_SECURITY_HEADERS = [
+  {
+    key: 'Strict-Transport-Security',
+    value: 'max-age=63072000; includeSubDomains; preload',
+  },
+  {
+    key: 'X-Frame-Options',
+    value: 'DENY',
+  },
+  {
+    key: 'X-Content-Type-Options',
+    value: 'nosniff',
+  },
+  {
+    key: 'Referrer-Policy',
+    value: 'strict-origin-when-cross-origin',
+  },
+];
+
+const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          ...SHARED_SECURITY_HEADERS,
+          { key: 'Content-Security-Policy', value: BASE_CSP },
+        ],
+      },
+      {
+        source: '/studio',
+        headers: [
+          ...SHARED_SECURITY_HEADERS,
+          { key: 'Content-Security-Policy', value: STUDIO_CSP },
+        ],
+      },
+      {
+        source: '/studio/:path*',
+        headers: [
+          ...SHARED_SECURITY_HEADERS,
+          { key: 'Content-Security-Policy', value: STUDIO_CSP },
+        ],
+      },
+    ];
+  },
+};
+
+export default nextConfig;

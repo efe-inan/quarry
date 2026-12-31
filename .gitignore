@@ -1,0 +1,10 @@
+node_modules/
+.next/
+out/
+public/pglite/
+coverage/
+playwright-report/
+test-results/
+.env*.local
+*.tsbuildinfo
+next-env.d.ts
