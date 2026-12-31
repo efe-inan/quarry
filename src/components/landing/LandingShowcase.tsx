@@ -12,6 +12,7 @@ import {
   Sun,
 } from 'lucide-react';
 import Link from 'next/link';
+import { QuarryLogo } from '@/components/brand/QuarryLogo';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 
 export function LandingShowcase() {
@@ -41,11 +42,9 @@ export function LandingShowcase() {
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-5">
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-2.5 font-mono text-sm font-semibold tracking-tight"
+            className="flex shrink-0 items-center gap-2 font-mono text-sm font-semibold tracking-tight"
           >
-            <span className="flex h-7 w-7 items-center justify-center border border-[var(--border-strong)] bg-[var(--ink-primary)] text-xs font-bold text-[var(--bg-canvas)]">
-              Q
-            </span>
+            <QuarryLogo className="h-7 w-7 text-[var(--ink-primary)]" />
             <span>{messages.brand.name}</span>
           </Link>
 

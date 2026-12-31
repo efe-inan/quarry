@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { QuarryLogo } from '@/components/brand/QuarryLogo';
 import { SpatialCanvas } from '@/components/canvas/SpatialCanvas';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { formatMessage } from '@/i18n';
@@ -747,11 +748,9 @@ export function StudioWorkbench() {
         <div className="flex min-w-0 items-center gap-2">
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-2 font-mono text-sm font-semibold tracking-tight text-[var(--ink-primary)]"
+            className="flex shrink-0 items-center gap-1.5 font-mono text-sm font-semibold tracking-tight text-[var(--ink-primary)]"
           >
-            <span className="flex h-6 w-6 items-center justify-center border border-[var(--border-strong)] bg-[var(--ink-primary)] text-[11px] font-bold text-[var(--bg-canvas)]">
-              Q
-            </span>
+            <QuarryLogo className="h-6 w-6 text-[var(--ink-primary)]" />
             <span className="hidden sm:inline">{messages.brand.name}</span>
           </Link>
 
