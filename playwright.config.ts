@@ -1,4 +1,9 @@
+import { existsSync } from 'node:fs';
 import { defineConfig } from '@playwright/test';
+
+const WIN_CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const localExecutable =
+  process.platform === 'win32' && existsSync(WIN_CHROME) ? WIN_CHROME : undefined;
 
 export default defineConfig({
   testDir: './e2e',
@@ -26,9 +31,7 @@ export default defineConfig({
       name: 'chromium',
       use: {
         browserName: 'chromium',
-        launchOptions: {
-          executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-        },
+        ...(localExecutable ? { launchOptions: { executablePath: localExecutable } } : {}),
       },
     },
   ],

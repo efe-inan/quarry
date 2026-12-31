@@ -38,6 +38,7 @@ export class PgWorkerClient {
   private worker: Worker | null = null;
   private pending = new Map<string, PendingCall>();
   private progressListeners = new Set<(event: BootProgressMessage) => void>();
+  private recoveryListeners = new Set<(info: { presetId: PresetId }) => void>();
   private seq = 0;
   private lastPreset: PresetId = 'saas_billing';
 
@@ -102,7 +103,14 @@ export class PgWorkerClient {
     this.rejectAll(new PgRpcError('WORKER_RESTARTED', 'Worker restarted after timeout.'));
     this.worker?.terminate();
     this.worker = null;
-    void this.boot(this.lastPreset).catch(() => {});
+    const presetToRestore = this.lastPreset;
+    void this.boot(presetToRestore)
+      .then(() => {
+        for (const listener of this.recoveryListeners) {
+          listener({ presetId: presetToRestore });
+        }
+      })
+      .catch(() => {});
   }
 
   private send<T extends WorkerPayload>(
@@ -132,6 +140,13 @@ export class PgWorkerClient {
     this.progressListeners.add(listener);
     return () => {
       this.progressListeners.delete(listener);
+    };
+  }
+
+  onWatchdogRecovery(listener: (info: { presetId: PresetId }) => void): () => void {
+    this.recoveryListeners.add(listener);
+    return () => {
+      this.recoveryListeners.delete(listener);
     };
   }
 
@@ -255,5 +270,6 @@ export class PgWorkerClient {
     this.worker?.terminate();
     this.worker = null;
     this.progressListeners.clear();
+    this.recoveryListeners.clear();
   }
 }

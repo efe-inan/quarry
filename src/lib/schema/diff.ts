@@ -44,10 +44,35 @@ export interface MigrationDiffResult {
   hasChanges: boolean;
 }
 
+function parseVarcharLen(type: string): number | null {
+  const m = type.match(/^(?:varchar|character varying)\s*\(\s*(\d+)\s*\)$/i);
+  return m?.[1] ? Number(m[1]) : null;
+}
+
 function isNarrowingTypeChange(prevType: string, nextType: string): boolean {
   const from = prevType.toLowerCase().trim();
   const to = nextType.toLowerCase().trim();
   if (from === to) return false;
+
+  // Safe PostgreSQL widening casts
+  if (from === 'smallint' && (to === 'integer' || to === 'int4' || to === 'bigint' || to === 'numeric' || to === 'decimal')) {
+    return false;
+  }
+  if ((from === 'integer' || from === 'int4' || from === 'int') && (to === 'bigint' || to === 'numeric' || to === 'decimal' || to === 'double precision')) {
+    return false;
+  }
+  if (from === 'real' && (to === 'double precision' || to === 'numeric' || to === 'decimal')) {
+    return false;
+  }
+  if (from === 'date' && (to === 'timestamp' || to === 'timestamptz' || to === 'timestamp with time zone' || to === 'timestamp without time zone')) {
+    return false;
+  }
+  const fromVarchar = parseVarcharLen(from);
+  const toVarchar = parseVarcharLen(to);
+  if (fromVarchar !== null && to === 'text') return false;
+  if (fromVarchar !== null && toVarchar !== null && toVarchar >= fromVarchar) return false;
+
+  // Known narrowing / incompatible conversions
   if (from === 'bigint' && (to === 'integer' || to === 'smallint')) return true;
   if (from === 'integer' && to === 'smallint') return true;
   if (from === 'text' && to.startsWith('varchar')) return true;
@@ -57,7 +82,7 @@ function isNarrowingTypeChange(prevType: string, nextType: string): boolean {
   }
   if (from.includes('timestamp') && to === 'date') return true;
   if (from === 'numeric' && (to === 'integer' || to === 'smallint')) return true;
-  return true; // Any non-identical type cast warrants careful review
+  return true;
 }
 
 function colDef(c: StudioColumn): string {

@@ -9,7 +9,6 @@ import {
   type LodLevel,
 } from '@/lib/canvas/geometry';
 import type {
-  PeerAwarenessState,
   StudioColumn,
   StudioIndex,
   StudioTable,
@@ -31,7 +30,6 @@ interface TableCardProps {
   rlsOnLabel: string;
   onPointerDown: (e: React.PointerEvent, tableId: string) => void;
   onHoverColumn: (key: string | null) => void;
-  peerMeta?: PeerAwarenessState['user'];
 }
 
 const HEAT_COLORS = {
@@ -117,7 +115,16 @@ export const TableCard = memo(function TableCard({
     );
   }
 
-  const visibleColumns = lod === 'compact' ? columns.slice(0, 4) : columns;
+  const visibleColumns =
+    lod === 'compact'
+      ? [...columns]
+          .sort((a, b) => {
+            const aKey = a.isPrimaryKey || fkColumnIds.has(a.id) || a.isUnique ? 0 : 1;
+            const bKey = b.isPrimaryKey || fkColumnIds.has(b.id) || b.isUnique ? 0 : 1;
+            return aKey - bKey || a.ordinal - b.ordinal;
+          })
+          .slice(0, 4)
+      : columns;
 
   return (
     <div

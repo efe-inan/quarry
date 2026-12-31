@@ -330,6 +330,9 @@ export class RoomSyncManager {
   private localAwareness: PeerAwarenessState;
   private lastCursorEmitMs = 0;
   private idbProvider: { destroy: () => Promise<void> | void } | null = null;
+  private idbSynced = false;
+  private idbSyncPromise: Promise<boolean>;
+  private resolveIdbSync: ((synced: boolean) => void) | null = null;
   private disposed = false;
 
   constructor(options: RoomSyncOptions) {
@@ -376,7 +379,12 @@ export class RoomSyncManager {
     }
 
     if (options.enableIndexedDb && typeof window !== 'undefined') {
+      this.idbSyncPromise = new Promise<boolean>((resolve) => {
+        this.resolveIdbSync = resolve;
+      });
       void this.attachIndexedDb(options.onIndexedDbSynced);
+    } else {
+      this.idbSyncPromise = Promise.resolve(false);
     }
 
     this.initiateSyncHandshake();
@@ -404,14 +412,29 @@ export class RoomSyncManager {
       );
       this.idbProvider = persistence;
       persistence.once('synced', () => {
+        this.idbSynced = true;
+        this.resolveIdbSync?.(true);
+        this.resolveIdbSync = null;
         if (!this.disposed) {
           onSynced?.();
           this.initiateSyncHandshake();
         }
       });
     } catch {
+      this.resolveIdbSync?.(false);
+      this.resolveIdbSync = null;
       // IndexedDB can be restricted in certain private-browsing sandboxes.
     }
+  }
+
+  async waitForIndexedDbSync(timeoutMs = 600): Promise<boolean> {
+    if (this.idbSynced) return true;
+    return Promise.race([
+      this.idbSyncPromise,
+      new Promise<boolean>((resolve) => {
+        setTimeout(() => resolve(false), timeoutMs);
+      }),
+    ]);
   }
 
   private broadcast(msg: SyncMessage): void {

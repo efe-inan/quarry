@@ -93,29 +93,6 @@ export const ConnectorLayer = memo(function ConnectorLayer({
       style={{ width: 1, height: 1 }}
       aria-hidden="true"
     >
-      <defs>
-        <marker
-          id="quarry-dot-start"
-          viewBox="0 0 8 8"
-          refX="4"
-          refY="4"
-          markerWidth="6"
-          markerHeight="6"
-        >
-          <circle cx="4" cy="4" r="2.5" fill="var(--border-strong)" />
-        </marker>
-        <marker
-          id="quarry-dot-start-active"
-          viewBox="0 0 8 8"
-          refX="4"
-          refY="4"
-          markerWidth="6"
-          markerHeight="6"
-        >
-          <circle cx="4" cy="4" r="3" fill="var(--accent-cobalt)" />
-        </marker>
-      </defs>
-
       {renderedEdges.map(({ rel, geom, isHighlighted }) => {
         const strokeColor = isHighlighted
           ? 'var(--accent-cobalt)'

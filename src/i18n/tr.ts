@@ -34,6 +34,8 @@ export const trMessages = {
     ready: 'Veritabanı hazır',
     failed: 'PostgreSQL motoru başlatılamadı',
     retry: 'Tekrar Dene',
+    watchdogRecovered:
+      'PostgreSQL worker zaman aşımına uğradı, yeniden başlatıldı ve şema değişiklikleriniz yeniden uygulandı.',
   },
   toolbar: {
     addTable: 'Yeni Tablo',
@@ -140,7 +142,7 @@ export const trMessages = {
     run: 'SQL Çalıştır',
     explain: 'EXPLAIN ANALYZE',
     running: 'Çalıştırılıyor…',
-    shortcutHint: 'Cmd/Ctrl+Enter çalıştır · Shift+Enter planla',
+    shortcutHint: 'Cmd/Ctrl+Enter çalıştır · Cmd/Ctrl+Shift+Enter planla',
     placeholder: 'PostgreSQL sorgusu yazın…',
     noRows: 'Sorgu 0 satır döndürdü.',
     rowsMeta: '{count} satır · {ms} ms',

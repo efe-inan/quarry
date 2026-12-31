@@ -201,4 +201,67 @@ describe('QuarryPgEngine (real PGlite WASM)', () => {
     expect(blank.tables).toEqual([]);
     expect(blank.totalRows).toBe(0);
   });
+
+  it('enforces atomic applyDdl rollback, role-escape guard, UTF-8/JSON truncation, and PK-less inspectRls', async () => {
+    await engine.reset('blank');
+
+    // Atomic DDL rollback: valid CREATE TABLE + invalid SQL must roll back the table.
+    await expect(
+      engine.applyDdl({
+        statements: [
+          'CREATE TABLE public.should_rollback (id integer);',
+          'THIS IS INVALID SQL;',
+        ],
+        runAnalyze: false,
+      })
+    ).rejects.toThrow();
+    const afterRollback = await engine.introspect();
+    expect(afterRollback.tables).toEqual([]);
+
+    // PK-less table with RLS policy: visibleSample and blockedSample must be strictly disjoint.
+    await engine.applyDdl({
+      statements: [
+        `CREATE TABLE public.audit_events (
+           tenant_id text NOT NULL,
+           payload jsonb NOT NULL
+         );`,
+        'GRANT SELECT ON public.audit_events TO authenticated;',
+        'ALTER TABLE public.audit_events ENABLE ROW LEVEL SECURITY;',
+        `CREATE POLICY audit_tenant_read ON public.audit_events
+           FOR SELECT TO authenticated
+           USING (tenant_id = (current_setting('request.jwt.claims', true)::jsonb ->> 'tenant_id'));`,
+        `INSERT INTO public.audit_events (tenant_id, payload) VALUES
+           ('${ACME_TENANT_ID}', jsonb_build_object('blob', repeat('ş', 3000))),
+           ('${GLOBEX_TENANT_ID}', '{"blob":"globex"}'::jsonb);`,
+      ],
+      runAnalyze: true,
+    });
+
+    const pklessRls = await engine.inspectRls({
+      table: 'audit_events',
+      persona: 'tenant_acme_member',
+      sampleLimit: 10,
+    });
+    expect(pklessRls.totalRows).toBe(2);
+    expect(pklessRls.visibleRows).toBe(1);
+    expect(pklessRls.blockedRows).toBe(1);
+    expect(pklessRls.visibleSample[0]?.tenant_id).toBe(ACME_TENANT_ID);
+    expect(pklessRls.blockedSample[0]?.tenant_id).toBe(GLOBEX_TENANT_ID);
+    expect(String(pklessRls.visibleSample[0]?.payload)).toContain('[truncated]');
+
+    // Real SQL command tag & role-escape block under non-bypass persona.
+    const selectRes = await engine.query({
+      sql: '/* leading comment */ SELECT count(*)::int AS cnt FROM public.audit_events;',
+      role: 'tenant_acme_member',
+    });
+    expect(selectRes.command).toBe('SELECT');
+    expect(selectRes.rows[0]?.cnt).toBe(1);
+
+    await expect(
+      engine.query({
+        sql: 'RESET ROLE; SELECT count(*) FROM public.audit_events;',
+        role: 'anon',
+      })
+    ).rejects.toThrow(QuarryEngineError);
+  });
 });

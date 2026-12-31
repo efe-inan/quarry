@@ -136,6 +136,7 @@ export function StudioWorkbench() {
   });
   const [bootReady, setBootReady] = useState(false);
   const [bootError, setBootError] = useState<string | null>(null);
+  const [watchdogBanner, setWatchdogBanner] = useState<string | null>(null);
 
   const [docState, setDocState] = useState<StudioDocumentState | null>(null);
   const [rowCounts, setRowCounts] = useState<Record<string, number>>({});
@@ -274,9 +275,33 @@ export function StudioWorkbench() {
           : await client.boot(targetPreset);
 
         const preset = getPreset(targetPreset);
-        crdt.hydrateFromIntrospectedSchema(targetPreset, schema, preset.diagnosticQueries, {
-          forceReplace,
-        });
+        const hadPersistedDoc = !forceReplace && crdt.tables.size > 0;
+
+        if (hadPersistedDoc) {
+          // Reconcile persisted Y.Doc edits on top of the freshly booted preset DB.
+          const baseDoc = new QuarryCrdtDoc();
+          baseDoc.hydrateFromIntrospectedSchema(targetPreset, schema, preset.diagnosticQueries, {
+            forceReplace: true,
+          });
+          const persistedState = crdt.getState();
+          const replayStatements = compileSchemaDelta(baseDoc.getState(), persistedState);
+          baseDoc.dispose();
+          if (replayStatements.length > 0) {
+            const replayed = await client.applyDdl(replayStatements, true);
+            setRowCounts(buildRowCounts(replayed.stats));
+            setTotalRows(replayed.stats.totalRows);
+          } else {
+            setRowCounts(buildRowCounts(schema));
+            setTotalRows(schema.totalRows);
+          }
+        } else {
+          crdt.hydrateFromIntrospectedSchema(targetPreset, schema, preset.diagnosticQueries, {
+            forceReplace,
+          });
+          setRowCounts(buildRowCounts(schema));
+          setTotalRows(schema.totalRows);
+        }
+
         if (forceReplace || crdt.getState().snapshots.length === 0) {
           crdt.saveSnapshot(messages.migration.initialLabel);
         }
@@ -285,8 +310,6 @@ export function StudioWorkbench() {
         lastAppliedStateRef.current = currentState;
         lastStructSigRef.current = structuralSignature(currentState);
         setDocState(currentState);
-        setRowCounts(buildRowCounts(schema));
-        setTotalRows(schema.totalRows);
         setSql(preset.diagnosticQueries[0]?.sql ?? 'SELECT 1;');
         setCanUndo(crdt.canUndo());
         setCanRedo(crdt.canRedo());
@@ -345,6 +368,30 @@ export function StudioWorkbench() {
       setBootState(evt);
     });
 
+    const unsubRecovery = worker.onWatchdogRecovery(async ({ presetId: recoveredPreset }) => {
+      try {
+        const schema = await worker.introspect();
+        const preset = getPreset(recoveredPreset);
+        const baseDoc = new QuarryCrdtDoc();
+        baseDoc.hydrateFromIntrospectedSchema(recoveredPreset, schema, preset.diagnosticQueries, {
+          forceReplace: true,
+        });
+        const delta = compileSchemaDelta(baseDoc.getState(), crdt.getState());
+        baseDoc.dispose();
+        if (delta.length > 0) {
+          const applied = await worker.applyDdl(delta, true);
+          setRowCounts(buildRowCounts(applied.stats));
+          setTotalRows(applied.stats.totalRows);
+        }
+        lastAppliedStateRef.current = crdt.getState();
+        lastStructSigRef.current = structuralSignature(crdt.getState());
+        void refreshRlsData(activePersonaRef.current);
+      } catch {
+        // Recovery banner still surfaces even if custom DDL replay requires manual adjustment.
+      }
+      setWatchdogBanner(messages.boot.watchdogRecovered);
+    });
+
     const unsubDoc = crdt.subscribe((nextState, origin) => {
       setDocState(nextState);
       setCanUndo(crdt.canUndo());
@@ -354,17 +401,25 @@ export function StudioWorkbench() {
       }
     });
 
-    void bootPreset('saas_billing', false);
+    let cancelled = false;
+    void sync.waitForIndexedDbSync(600).then(() => {
+      if (cancelled) return;
+      const persistedPreset =
+        crdt.tables.size > 0 ? crdt.getState().meta.presetId : 'saas_billing';
+      void bootPreset(persistedPreset, false);
+    });
 
     return () => {
+      cancelled = true;
       if (ddlTimerRef.current) clearTimeout(ddlTimerRef.current);
       unsubProgress();
+      unsubRecovery();
       unsubDoc();
       sync.dispose();
       crdt.dispose();
       worker.dispose();
     };
-  }, [bootPreset, scheduleDdlReconcile]);
+  }, [bootPreset, scheduleDdlReconcile, refreshRlsData, messages.boot.watchdogRecovered]);
 
   // Global shortcuts: Cmd/Ctrl+K (Palette), ? (Shortcuts), Cmd/Ctrl+Z (Local Undo/Redo)
   useEffect(() => {
@@ -551,11 +606,7 @@ export function StudioWorkbench() {
   }, []);
 
   const handleMoveTables = useCallback(
-    (updates: Array<{ id: string; x: number; y: number }>, commit: boolean) => {
-      if (!commit) {
-        crdtRef.current?.moveTables(updates);
-        return;
-      }
+    (updates: Array<{ id: string; x: number; y: number }>) => {
       crdtRef.current?.moveTables(updates);
     },
     []
@@ -896,6 +947,23 @@ export function StudioWorkbench() {
             className="shrink-0 border border-[var(--accent-terracotta)] px-2 py-0.5 text-[10.5px] font-semibold hover:bg-[var(--accent-terracotta)] hover:text-white"
           >
             {messages.toolbar.reconnectSync}
+          </button>
+        </div>
+      )}
+
+      {/* Watchdog Recovery Banner */}
+      {watchdogBanner && (
+        <div
+          data-testid="watchdog-banner"
+          className="flex items-center justify-between gap-3 border-b border-amber-600/40 bg-amber-500/10 px-4 py-1.5 font-mono text-[11px] text-amber-800 dark:text-amber-300"
+        >
+          <span>{watchdogBanner}</span>
+          <button
+            type="button"
+            onClick={() => setWatchdogBanner(null)}
+            className="shrink-0 border border-current px-2 py-0.5 text-[10.5px] font-semibold"
+          >
+            {messages.tools.close}
           </button>
         </div>
       )}

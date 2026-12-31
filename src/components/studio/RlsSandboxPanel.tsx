@@ -46,7 +46,9 @@ export function RlsSandboxPanel({
   const [polName, setPolName] = useState('');
   const [polCmd, setPolCmd] = useState<StudioPolicy['command']>('SELECT');
   const [polRoles, setPolRoles] = useState('authenticated');
-  const [polUsing, setPolUsing] = useState("tenant_id = (current_setting('request.jwt.claims', true)::jsonb ->> 'tenant_id')::uuid");
+  const [polUsing, setPolUsing] = useState(
+    "tenant_id = NULLIF(current_setting('request.jwt.claims', true)::jsonb ->> 'tenant_id', '')::uuid"
+  );
 
   if (tables.length === 0) {
     return (

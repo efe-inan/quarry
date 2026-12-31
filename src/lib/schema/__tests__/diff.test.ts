@@ -36,4 +36,25 @@ describe('computeMigrationDiff', () => {
 
     doc.dispose();
   });
+
+  it('treats safe PostgreSQL widening casts as non-destructive', () => {
+    const doc = new QuarryCrdtDoc();
+    const tblId = doc.addTable({ name: 'metrics', x: 0, y: 0 });
+    const countCol = doc.addColumn({ tableId: tblId, name: 'count', type: 'integer', nullable: true })!;
+    const labelCol = doc.addColumn({ tableId: tblId, name: 'label', type: 'varchar(20)', nullable: true })!;
+    const bigCol = doc.addColumn({ tableId: tblId, name: 'big_id', type: 'bigint', nullable: true })!;
+
+    const base = doc.saveSnapshot('base');
+    doc.updateColumn(countCol, { type: 'bigint' });
+    doc.updateColumn(labelCol, { type: 'text' });
+    doc.updateColumn(bigCol, { type: 'integer' });
+
+    const diff = computeMigrationDiff(base, doc.getState());
+    expect(diff.changes.find((c) => c.target.includes('count'))?.destructive).toBe(false);
+    expect(diff.changes.find((c) => c.target.includes('label'))?.destructive).toBe(false);
+    expect(diff.changes.find((c) => c.target.includes('big_id'))?.destructive).toBe(true);
+    expect(diff.destructiveCount).toBe(1);
+
+    doc.dispose();
+  });
 });

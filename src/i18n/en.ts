@@ -32,6 +32,8 @@ export const enMessages = {
     ready: 'Database ready',
     failed: 'PostgreSQL engine failed to initialize',
     retry: 'Retry Boot',
+    watchdogRecovered:
+      'PostgreSQL worker timed out, restarted, and replayed your schema edits.',
   },
   toolbar: {
     addTable: 'New Table',
@@ -137,7 +139,7 @@ export const enMessages = {
     run: 'Run SQL',
     explain: 'EXPLAIN ANALYZE',
     running: 'Executing…',
-    shortcutHint: 'Cmd/Ctrl+Enter to run · Shift+Enter to explain',
+    shortcutHint: 'Cmd/Ctrl+Enter to run · Cmd/Ctrl+Shift+Enter to explain',
     placeholder: 'Write PostgreSQL query…',
     noRows: 'Query returned 0 rows.',
     rowsMeta: '{count} rows · {ms} ms',

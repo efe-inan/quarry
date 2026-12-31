@@ -345,6 +345,25 @@ export function SpatialCanvas({
       if (e.key === '=' || e.key === '+') zoomAt(cameraRef.current.zoom * 1.15);
       if (e.key === '-') zoomAt(cameraRef.current.zoom / 1.15);
       if (e.key === '0') fitView();
+
+      if (
+        selectedIds.size > 0 &&
+        (e.key === 'ArrowUp' ||
+          e.key === 'ArrowDown' ||
+          e.key === 'ArrowLeft' ||
+          e.key === 'ArrowRight')
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? GRID_SIZE : 8;
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        const updates = tables
+          .filter((t) => selectedIds.has(t.id))
+          .map((t) => ({ id: t.id, x: t.x + dx, y: t.y + dy }));
+        if (updates.length > 0) {
+          onMoveTables(updates, true);
+        }
+      }
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code === 'Space') {
@@ -358,7 +377,7 @@ export function SpatialCanvas({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [zoomAt, fitView]);
+  }, [zoomAt, fitView, selectedIds, tables, onMoveTables]);
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const isMiddle = e.button === 1;

@@ -63,31 +63,31 @@ flowchart TD
   - **Blank Canvas:** Clean `public` schema ready for modeling or DDL import.
 
 ### 2. Custom 60fps Infinite Spatial Canvas (`src/components/canvas/`)
-- Zero-re-render camera loop (`cameraRef` + `requestAnimationFrame` + CSS `translate3d`/`scale`).
-- Cursor-centered wheel/pinch zoom (`0.2`–`2.0`), `Space+Drag` / Hand tool panning, rubber-band marquee multi-select, `8px` smart alignment snap guides, Kahn topological layered auto-layout, interactive minimap, and 3-band LOD (`full` / `compact` / `macro`).
+- Ref-driven camera loop (`cameraRef` + `requestAnimationFrame` + CSS `translate3d`/`scale`) for smooth pan/zoom, with lightweight React state updates for card drags, marquee selection, minimap viewport box, and remote cursors.
+- Cursor-centered wheel/pinch zoom (`0.2`–`2.0`), `Space+Drag` / Hand tool panning, arrow-key nudge (`8px` / `Shift` `24px`), rubber-band marquee multi-select, `8px` smart alignment snap guides, Kahn topological layered auto-layout, interactive minimap, and 3-band LOD (`full` / `compact` prioritizing key columns / `macro`).
 - Column-anchored cubic bezier Foreign Key connectors with `1:N` / `1:1` markers and connected-column hover highlighting.
 
 ### 3. Local-First CRDT Multiplayer (`src/lib/crdt/`)
-- Entire collaborative schema lives in flat UUID-keyed Yjs `Y.Map` collections persisted via `y-indexeddb`.
-- Deterministic preset hydration IDs prevent duplicate tables when two tabs boot the same room simultaneously.
+- Entire collaborative schema lives in flat Yjs `Y.Map` collections persisted via `y-indexeddb` (awaited before preset boot so reloads preserve edits).
+- Deterministic entity keys (`stableEntityId`) prevent duplicate tables when two tabs boot the same room simultaneously; ad-hoc entities use random prefixed IDs.
 - **Open Split Peer Tab** syncs instantaneously over `BroadcastChannel`. Optional cross-device rooms activate automatically when `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set.
 - **Simulate Offline** (`NetworkPartitionGate`) drops inbound/outbound frames while local edits persist; reconnecting executes a bidirectional `sync-step-1` / `sync-step-2` handshake for deterministic convergence.
 - Per-user `Y.UndoManager` tracks strictly `LOCAL_ORIGIN`, so `Cmd/Ctrl+Z` never reverts a peer's concurrent edits.
 
 ### 4. Live `EXPLAIN ANALYZE` & Bottleneck Benchmark Diff (`src/lib/explain/`)
-- Parses real `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` into interactive **Plan Tree** and **Cost Flamegraph** views with recursive `selfTimeMs`, shared buffer hits/reads, and `>= 10x` estimation-drift warnings.
-- Automated bottleneck detector flags expensive `Seq Scan` filters, disk `Sort`s, `Nested Loop` amplifications, and row drift — generating runnable `CREATE INDEX IF NOT EXISTS ...` SQL.
+- Parses real `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` into interactive **Plan Tree** and proportional bar views with recursive `selfTimeMs`, shared buffer hits/reads, and estimation-drift warnings (`ratio >= 10` and `|actual - plan| >= 25`).
+- Automated bottleneck detector flags expensive `Seq Scan` filters (emitting runnable `CREATE INDEX IF NOT EXISTS ...` SQL), disk/heavy `Sort`s, `Nested Loop` amplifications (`>= 50` loops), and row drift.
 - Hovering any plan node highlights the corresponding table card on the spatial canvas.
 - **Apply Suggested B-Tree Index** pins Baseline A, executes real DDL + `ANALYZE` in PGlite, syncs the index into Yjs, re-runs EXPLAIN as Run B, and displays speedup factor, buffer reduction, and scan transition.
 
-### 5. Real PostgreSQL RLS Persona Simulator (`src/lib/pg/rls`, `RlsSandboxPanel.tsx`)
+### 5. Real PostgreSQL RLS Persona Simulator (`src/lib/pg/personas.ts`, `src/lib/pg/engine.ts`, `RlsSandboxPanel.tsx`)
 - Creates non-superuser roles `anon` and `authenticated` during preset bootstrap so PostgreSQL enforces RLS instead of superuser bypass.
-- Inspects every table inside a rolled-back transaction (`BEGIN; SET LOCAL statement_timeout; set_config('request.jwt.claims', ...); SET LOCAL ROLE ...; ROLLBACK;`).
+- Inspects every table inside a rolled-back transaction (`BEGIN; SET LOCAL statement_timeout; set_config('request.jwt.claims', ...); SET LOCAL ROLE ...; ROLLBACK;`) using `ctid` exclusion for exact disjoint visible/blocked samples even on PK-less tables.
 - Canvas table cards update live with exact `visible / total` counts across `postgres (bypass)`, `anon`, `tenant_acme_member`, `tenant_acme_owner`, and `tenant_globex_member`.
 
 ### 6. Developer Workflows (`src/lib/schema/`)
-- **SQL DDL Importer:** Deterministic parser supporting `CREATE TABLE`, inline/table/ALTER `FOREIGN KEY`, `CREATE [UNIQUE] INDEX`, `ENABLE ROW LEVEL SECURITY`, and `CREATE POLICY` — mounted straight into live PGlite.
-- **Migration Diff:** Compares saved snapshots against the current schema with explicit `DESTRUCTIVE` flags for drops, narrowing casts, `SET NOT NULL`, and policy removals.
+- **SQL DDL Importer:** Deterministic subset parser for live pre-import preview (`CREATE TABLE`, inline/table/ALTER `FOREIGN KEY`, `CREATE [UNIQUE] INDEX`, `ENABLE ROW LEVEL SECURITY`, `CREATE POLICY`) — mounted straight into live PGlite via `IMPORT_DDL`.
+- **Migration Diff:** Compares saved snapshots against the current schema, distinguishing safe widening casts from `DESTRUCTIVE` changes (drops, renames, narrowing casts, `SET NOT NULL`, policy drops).
 - **1-Click Codegen:** PostgreSQL DDL, Drizzle ORM (`pgTable`), Prisma (`schema.prisma`), Mermaid `erDiagram`, and JSON snapshot.
 - **Bilingual & Theme Parity:** Full TR / EN dictionaries (`NEXT_LOCALE` cookie) and Limestone Vellum / Obsidian Slate themes (`NEXT_THEME` cookie), `Cmd/Ctrl+K` command palette, `?` shortcuts sheet, and a 4-step 60-second guided tour.
 
@@ -115,8 +115,8 @@ All numbers below were measured directly in this workspace against the committed
 | --- | --- | --- |
 | TypeScript (`strict`) | `npm run typecheck` | `0` errors |
 | ESLint (flat config) | `npm run lint` | `0` errors, `0` warnings |
-| Vitest (Unit + Real PGlite + CRDT) | `npm test` | **21 / 21 passed** (`9` test files) |
-| Playwright E2E (Real Chromium) | `npm run test:e2e` | **6 / 6 passed** (`35.9s`) |
+| Vitest (Unit + Real PGlite + CRDT) | `npm test` | **23 / 23 passed** (`9` test files) |
+| Playwright E2E (Real Chromium) | `npm run test:e2e` | **6 / 6 passed** (`41.6s`) |
 | Production Build | `npm run build` | Clean Next.js `16.5.3` Turbopack build |
 
 ### Measured Lighthouse Scores on `/` (`next start -p 3101`)
@@ -124,7 +124,7 @@ All numbers below were measured directly in this workspace against the committed
 | Profile | Performance | Accessibility | Best Practices | SEO |
 | --- | --- | --- | --- | --- |
 | **Desktop** | **100** | **100** | **100** | **100** |
-| **Mobile** | **100** | **100** | **100** | **100** |
+| **Mobile** | **99** | **100** | **100** | **100** |
 
 Zero `pglite.wasm` or `pglite.data` network requests occur on `/` (verified automatically in `e2e/quarry.spec.ts`).
 

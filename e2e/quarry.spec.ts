@@ -68,7 +68,9 @@ test.describe('Quarry E2E (Real Chromium + Real PGlite WASM)', () => {
     await page.getByTestId('rls-persona-select').selectOption('tenant_acme_member');
 
     await expect(page.getByTestId('table-card-usage_events')).toContainText('400/10000');
-    const visText = (await page.getByTestId('rls-visible-count').textContent()) ?? '0';
+    const visLocator = page.getByTestId('rls-visible-count');
+    await expect(visLocator).not.toHaveText('2,500');
+    const visText = (await visLocator.textContent()) ?? '0';
     const visNum = Number(visText.replace(/[^0-9]/g, ''));
     expect(visNum).toBeGreaterThan(0);
     expect(visNum).toBeLessThan(100);

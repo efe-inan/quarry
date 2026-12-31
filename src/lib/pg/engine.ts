@@ -45,10 +45,19 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.floor(value)));
 }
 
+const utf8Encoder = new TextEncoder();
+const utf8Decoder = new TextDecoder();
+
+function truncateUtf8(str: string, maxBytes: number): string {
+  const bytes = utf8Encoder.encode(str);
+  if (bytes.length <= maxBytes) return str;
+  const sliced = utf8Decoder.decode(bytes.slice(0, maxBytes)).replace(/\uFFFD$/, '');
+  return `${sliced}…[truncated]`;
+}
+
 function truncateCell(value: unknown): unknown {
   if (typeof value === 'string') {
-    if (value.length <= MAX_CELL_BYTES) return value;
-    return `${value.slice(0, MAX_CELL_BYTES)}…[truncated]`;
+    return truncateUtf8(value, MAX_CELL_BYTES);
   }
   if (value instanceof Uint8Array) {
     const preview = Array.from(value.slice(0, 32))
@@ -62,7 +71,90 @@ function truncateCell(value: unknown): unknown {
   if (typeof value === 'bigint') {
     return value.toString();
   }
+  if (value !== null && typeof value === 'object') {
+    try {
+      const json = JSON.stringify(value);
+      return utf8Encoder.encode(json).length <= MAX_CELL_BYTES
+        ? value
+        : truncateUtf8(json, MAX_CELL_BYTES);
+    } catch {
+      return '[unserializable]';
+    }
+  }
   return value;
+}
+
+function stripSqlCommentsAndStrings(sql: string): string {
+  let out = '';
+  let inSingle = false;
+  let inDouble = false;
+  let inLineComment = false;
+  let inBlockComment = false;
+
+  for (let i = 0; i < sql.length; i += 1) {
+    const ch = sql[i]!;
+    const next = sql[i + 1] ?? '';
+
+    if (inLineComment) {
+      if (ch === '\n') {
+        inLineComment = false;
+        out += '\n';
+      }
+      continue;
+    }
+    if (inBlockComment) {
+      if (ch === '*' && next === '/') {
+        inBlockComment = false;
+        i += 1;
+      }
+      continue;
+    }
+    if (inSingle) {
+      if (ch === "'" && next === "'") i += 1;
+      else if (ch === "'") inSingle = false;
+      continue;
+    }
+    if (inDouble) {
+      if (ch === '"' && next === '"') i += 1;
+      else if (ch === '"') inDouble = false;
+      continue;
+    }
+    if (ch === '-' && next === '-') {
+      inLineComment = true;
+      i += 1;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      inBlockComment = true;
+      i += 1;
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = true;
+      out += ' ';
+      continue;
+    }
+    if (ch === '"') {
+      inDouble = true;
+      out += ' ';
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+function inferSqlCommand(sql: string): string {
+  const cleaned = stripSqlCommentsAndStrings(sql).trim();
+  const match = cleaned.match(/^([a-zA-Z]+)/);
+  return match?.[1] ? match[1].toUpperCase() : 'QUERY';
+}
+
+function hasRoleEscapeAttempt(sql: string): boolean {
+  const cleaned = stripSqlCommentsAndStrings(sql);
+  return /\b(RESET\s+ROLE|SET\s+(?:LOCAL\s+|SESSION\s+)?ROLE|SET\s+SESSION\s+AUTHORIZATION)\b/i.test(
+    cleaned
+  );
 }
 
 function normalizeRow(row: Record<string, unknown>): Record<string, unknown> {
@@ -282,6 +374,13 @@ export class QuarryPgEngine {
     const start = performance.now();
 
     if (!persona.bypassRls) {
+      if (hasRoleEscapeAttempt(input.sql)) {
+        throw new QuarryEngineError(
+          'ROLE_ESCAPE_BLOCKED',
+          'Role-switching statements (RESET ROLE / SET ROLE / SET SESSION AUTHORIZATION) are blocked while simulating an RLS persona.'
+        );
+      }
+
       let result: Awaited<ReturnType<PGlite['query']>>;
       await this.db.exec('BEGIN;');
       try {
@@ -309,7 +408,7 @@ export class QuarryPgEngine {
         rows: allRows.slice(0, maxRows).map(normalizeRow),
         rowCount: allRows.length,
         truncated,
-        command: result.affectedRows !== undefined ? 'AFFECTED' : 'SELECT',
+        command: inferSqlCommand(input.sql),
         durationMs,
       };
     }
@@ -329,7 +428,7 @@ export class QuarryPgEngine {
         rows: allRows.slice(0, maxRows).map(normalizeRow),
         rowCount: allRows.length,
         truncated,
-        command: result.affectedRows !== undefined ? 'AFFECTED' : 'SELECT',
+        command: inferSqlCommand(input.sql),
         durationMs,
       };
     } finally {
@@ -381,16 +480,35 @@ export class QuarryPgEngine {
     runAnalyze?: boolean;
   }): Promise<{ appliedCount: number; stats: IntrospectedSchema }> {
     const statements = input.statements.map((s) => s.trim()).filter(Boolean);
-    await this.db.exec(`SET statement_timeout = '${MAX_TIMEOUT_MS}ms';`);
-    try {
-      for (const stmt of statements) {
-        await this.db.exec(stmt);
+    const hasNonTxStmt = statements.some((s) => /\b(CONCURRENTLY|VACUUM)\b/i.test(s));
+
+    if (hasNonTxStmt) {
+      await this.db.exec(`SET statement_timeout = '${MAX_TIMEOUT_MS}ms';`);
+      try {
+        for (const stmt of statements) {
+          await this.db.exec(stmt);
+        }
+        if (input.runAnalyze !== false) {
+          await this.db.exec('ANALYZE;');
+        }
+      } finally {
+        await this.db.exec('RESET statement_timeout;').catch(() => {});
       }
-      if (input.runAnalyze !== false) {
-        await this.db.exec('ANALYZE;');
+    } else if (statements.length > 0) {
+      await this.db.exec('BEGIN;');
+      try {
+        await this.db.exec(`SET LOCAL statement_timeout = '${MAX_TIMEOUT_MS}ms';`);
+        for (const stmt of statements) {
+          await this.db.exec(stmt);
+        }
+        if (input.runAnalyze !== false) {
+          await this.db.exec('ANALYZE;');
+        }
+        await this.db.exec('COMMIT;');
+      } catch (err) {
+        await this.db.exec('ROLLBACK;').catch(() => {});
+        throw err;
       }
-    } finally {
-      await this.db.exec('RESET statement_timeout;').catch(() => {});
     }
 
     const stats = await this.introspect();
@@ -647,16 +765,70 @@ export class QuarryPgEngine {
     };
   }
 
-  private async assertPublicTableExists(table: string): Promise<IntrospectedTable> {
-    const schema = await this.introspect();
-    const match = schema.tables.find((t) => t.name === table);
-    if (!match) {
+  private async getSingleTableMeta(table: string): Promise<{
+    pkCol: string | null;
+    policies: IntrospectedPolicy[];
+  }> {
+    const existsRes = await this.db.query<{ oid: number }>(
+      `SELECT c.oid
+       FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'public'
+         AND c.relkind IN ('r', 'p')
+         AND c.relname = $1;`,
+      [table]
+    );
+    const tableOid = existsRes.rows[0]?.oid;
+    if (!tableOid) {
       throw new QuarryEngineError(
         'INVALID_TABLE',
         `Table "public"."${table}" does not exist.`
       );
     }
-    return match;
+
+    const pkRes = await this.db.query<{ col_name: string }>(
+      `SELECT a.attname AS col_name
+       FROM pg_constraint con
+       JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = con.conkey[1]
+       WHERE con.conrelid = $1
+         AND con.contype = 'p'
+       LIMIT 1;`,
+      [tableOid]
+    );
+
+    const polRes = await this.db.query<{
+      policy_name: string;
+      command: string;
+      roles: unknown;
+      permissive: string;
+      using_expr: string | null;
+      with_check_expr: string | null;
+    }>(
+      `SELECT
+         policyname AS policy_name,
+         cmd AS command,
+         roles,
+         permissive,
+         qual AS using_expr,
+         with_check AS with_check_expr
+       FROM pg_policies
+       WHERE schemaname = 'public' AND tablename = $1
+       ORDER BY policyname;`,
+      [table]
+    );
+
+    return {
+      pkCol: pkRes.rows[0]?.col_name ?? null,
+      policies: polRes.rows.map((row) => ({
+        name: row.policy_name,
+        table,
+        command: row.command,
+        roles: toStringArray(row.roles),
+        permissive: row.permissive,
+        usingExpr: row.using_expr,
+        withCheckExpr: row.with_check_expr,
+      })),
+    };
   }
 
   async inspectRls(input: {
@@ -664,11 +836,11 @@ export class QuarryPgEngine {
     persona: RlsPersonaId;
     sampleLimit?: number;
   }): Promise<RlsInspectPayload> {
-    const tableInfo = await this.assertPublicTableExists(input.table);
+    const tableMeta = await this.getSingleTableMeta(input.table);
     const persona = RLS_PERSONAS[input.persona];
     const sampleLimit = clamp(input.sampleLimit ?? 25, 1, 100);
     const quotedTable = `"public".${quoteIdent(input.table)}`;
-    const pkCol = tableInfo.columns.find((c) => c.isPrimaryKey)?.name ?? null;
+    const pkCol = tableMeta.pkCol;
     const orderClause = pkCol ? ` ORDER BY ${quoteIdent(pkCol)}` : '';
 
     const totalRes = await this.db.query<{ cnt: number }>(
@@ -676,15 +848,16 @@ export class QuarryPgEngine {
     );
     const totalRows = Number(totalRes.rows[0]?.cnt ?? 0);
 
-    const allSampleRes = await this.db.query<Record<string, unknown>>(
-      `SELECT * FROM ${quotedTable}${orderClause} LIMIT ${sampleLimit};`
-    );
-
     let visibleRows = totalRows;
-    let visibleSampleRows = allSampleRes.rows;
-    let visibleIdSet: Set<string> | null = null;
+    let visibleSampleRows: Array<Record<string, unknown>> = [];
+    let visibleCtids: string[] = [];
 
-    if (!persona.bypassRls) {
+    if (persona.bypassRls) {
+      const allSampleRes = await this.db.query<Record<string, unknown>>(
+        `SELECT * FROM ${quotedTable}${orderClause} LIMIT ${sampleLimit};`
+      );
+      visibleSampleRows = allSampleRes.rows;
+    } else {
       await this.db.exec('BEGIN;');
       try {
         await this.db.exec(`SET LOCAL statement_timeout = '${DEFAULT_TIMEOUT_MS}ms';`);
@@ -705,11 +878,11 @@ export class QuarryPgEngine {
         );
         visibleSampleRows = visSampleRes.rows;
 
-        if (pkCol) {
-          const visIdsRes = await this.db.query<Record<string, unknown>>(
-            `SELECT ${quoteIdent(pkCol)} AS id FROM ${quotedTable};`
+        if (visibleRows > 0 && visibleRows < totalRows) {
+          const visCtidRes = await this.db.query<{ _ctid: string }>(
+            `SELECT ctid::text AS _ctid FROM ${quotedTable};`
           );
-          visibleIdSet = new Set(visIdsRes.rows.map((r) => String(r.id)));
+          visibleCtids = visCtidRes.rows.map((r) => r._ctid);
         }
       } finally {
         await this.db.exec('ROLLBACK;').catch(() => {});
@@ -720,15 +893,17 @@ export class QuarryPgEngine {
     let blockedSampleRows: Array<Record<string, unknown>> = [];
 
     if (!persona.bypassRls && blockedRows > 0) {
-      if (pkCol && visibleIdSet) {
-        const candidateRes = await this.db.query<Record<string, unknown>>(
-          `SELECT * FROM ${quotedTable}${orderClause} LIMIT ${Math.min(totalRows, 250)};`
+      if (visibleRows === 0 || visibleCtids.length === 0) {
+        const res = await this.db.query<Record<string, unknown>>(
+          `SELECT * FROM ${quotedTable}${orderClause} LIMIT ${sampleLimit};`
         );
-        blockedSampleRows = candidateRes.rows
-          .filter((row) => !visibleIdSet.has(String(row[pkCol])))
-          .slice(0, sampleLimit);
+        blockedSampleRows = res.rows;
       } else {
-        blockedSampleRows = allSampleRes.rows.slice(0, sampleLimit);
+        const res = await this.db.query<Record<string, unknown>>(
+          `SELECT * FROM ${quotedTable} WHERE NOT (ctid::text = ANY($1::text[]))${orderClause} LIMIT ${sampleLimit};`,
+          [visibleCtids]
+        );
+        blockedSampleRows = res.rows;
       }
     }
 
@@ -742,7 +917,7 @@ export class QuarryPgEngine {
       blockedRows,
       visibleSample: visibleSampleRows.map(normalizeRow),
       blockedSample: blockedSampleRows.map(normalizeRow),
-      policies: tableInfo.policies.map((p) => ({
+      policies: tableMeta.policies.map((p) => ({
         name: p.name,
         command: p.command,
         roles: p.roles,
