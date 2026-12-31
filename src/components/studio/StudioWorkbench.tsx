@@ -1,6 +1,9 @@
 'use client';
 
 import {
+  Activity,
+  ChevronDown,
+  ChevronUp,
   Database,
   ExternalLink,
   Languages,
@@ -12,6 +15,7 @@ import {
   ShieldCheck,
   Sun,
   Table2,
+  TerminalSquare,
   Undo2,
   Wifi,
   WifiOff,
@@ -29,14 +33,25 @@ import type {
   StudioDocumentState,
   SyncMode,
 } from '@/lib/crdt/types';
+import { detectBottlenecks, type BottleneckAdvice } from '@/lib/explain/advisor';
+import { parseExplainResult, type ParsedExplainPlan } from '@/lib/explain/parser';
+import { RLS_PERSONA_LIST } from '@/lib/pg/personas';
 import { getPreset, PRESET_LIST } from '@/lib/pg/presets';
 import type {
   BootProgressMessage,
   IntrospectedSchema,
   PresetId,
+  QueryResultPayload,
+  RlsInspectPayload,
+  RlsPersonaId,
 } from '@/lib/pg/types';
-import { PgWorkerClient } from '@/lib/pg/worker-client';
+import { PgRpcError, PgWorkerClient } from '@/lib/pg/worker-client';
+import { ExplainPanel } from './ExplainPanel';
+import { RlsSandboxPanel } from './RlsSandboxPanel';
 import { SchemaInspectorDrawer } from './SchemaInspectorDrawer';
+import { SqlEditorPanel } from './SqlEditorPanel';
+
+type DockTab = 'sql' | 'explain' | 'rls';
 
 function getOrCreateRoomId(): string {
   if (typeof window === 'undefined') return 'default';
@@ -62,10 +77,35 @@ function buildRowCounts(schema: IntrospectedSchema): Record<string, number> {
 function structuralSignature(state: StudioDocumentState): string {
   return JSON.stringify({
     t: state.tables.map((t) => [t.id, t.name, t.rlsEnabled]),
-    c: state.columns.map((c) => [c.id, c.tableId, c.name, c.type, c.nullable, c.isPrimaryKey, c.isUnique]),
-    r: state.relations.map((r) => [r.id, r.name, r.sourceTableId, r.sourceColumnId, r.targetTableId, r.targetColumnId, r.onDelete]),
+    c: state.columns.map((c) => [
+      c.id,
+      c.tableId,
+      c.name,
+      c.type,
+      c.nullable,
+      c.isPrimaryKey,
+      c.isUnique,
+    ]),
+    r: state.relations.map((r) => [
+      r.id,
+      r.name,
+      r.sourceTableId,
+      r.sourceColumnId,
+      r.targetTableId,
+      r.targetColumnId,
+      r.onDelete,
+    ]),
     i: state.indexes.map((i) => [i.id, i.tableId, i.name, i.columns, i.unique, i.method]),
-    p: state.policies.map((p) => [p.id, p.tableId, p.name, p.command, p.roles, p.usingExpr, p.withCheckExpr, p.enabled]),
+    p: state.policies.map((p) => [
+      p.id,
+      p.tableId,
+      p.name,
+      p.command,
+      p.roles,
+      p.usingExpr,
+      p.withCheckExpr,
+      p.enabled,
+    ]),
   });
 }
 
@@ -91,6 +131,7 @@ export function StudioWorkbench() {
 
   const [docState, setDocState] = useState<StudioDocumentState | null>(null);
   const [rowCounts, setRowCounts] = useState<Record<string, number>>({});
+  const [rlsVisibleCounts, setRlsVisibleCounts] = useState<Record<string, number>>({});
   const [totalRows, setTotalRows] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [peers, setPeers] = useState<PeerAwarenessState[]>([]);
@@ -102,71 +143,144 @@ export function StudioWorkbench() {
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
 
-  const scheduleDdlReconcile = useCallback((nextState: StudioDocumentState) => {
-    const sig = structuralSignature(nextState);
-    if (sig === lastStructSigRef.current) return;
+  // Phase 3: SQL, EXPLAIN, Benchmark Diff & RLS Sandbox state
+  const [dockOpen, setDockOpen] = useState(true);
+  const [dockTab, setDockTab] = useState<DockTab>('sql');
+  const [sql, setSql] = useState(getPreset('saas_billing').diagnosticQueries[0]?.sql ?? '');
+  const [queryRunning, setQueryRunning] = useState(false);
+  const [queryResult, setQueryResult] = useState<QueryResultPayload | null>(null);
+  const [queryError, setQueryError] = useState<{
+    code?: string;
+    message: string;
+    detail?: string;
+  } | null>(null);
+  const [explainPlan, setExplainPlan] = useState<ParsedExplainPlan | null>(null);
+  const [baselinePlan, setBaselinePlan] = useState<ParsedExplainPlan | null>(null);
+  const [focusedTableName, setFocusedTableName] = useState<string | null>(null);
+  const [applyingIndexId, setApplyingIndexId] = useState<string | null>(null);
 
-    if (ddlTimerRef.current) clearTimeout(ddlTimerRef.current);
-    ddlTimerRef.current = setTimeout(async () => {
-      const client = workerRef.current;
-      const prevState = lastAppliedStateRef.current;
-      if (!client || !prevState) return;
+  const [activePersona, setActivePersona] = useState<RlsPersonaId>('postgres');
+  const [rlsTable, setRlsTable] = useState<string>('invoices');
+  const [rlsInspection, setRlsInspection] = useState<RlsInspectPayload | null>(null);
 
-      const statements = compileSchemaDelta(prevState, nextState);
-      if (statements.length === 0) {
-        lastAppliedStateRef.current = nextState;
-        lastStructSigRef.current = sig;
-        return;
-      }
+  const activePersonaRef = useRef<RlsPersonaId>('postgres');
+  const rlsTableRef = useRef<string>('invoices');
 
-      setDdlStatus('syncing');
-      setDdlError(null);
-      try {
-        const res = await client.applyDdl(statements, true);
-        lastAppliedStateRef.current = nextState;
-        lastStructSigRef.current = sig;
-        setRowCounts(buildRowCounts(res.stats));
-        setTotalRows(res.stats.totalRows);
-        setDdlStatus('idle');
-      } catch (err) {
-        setDdlStatus('error');
-        setDdlError(err instanceof Error ? err.message : String(err));
-      }
-    }, 150);
-  }, []);
-
-  const bootPreset = useCallback(async (targetPreset: PresetId, forceReplace = false) => {
+  const refreshRlsData = useCallback(async (persona: RlsPersonaId, tableOverride?: string) => {
     const client = workerRef.current;
-    const crdt = crdtRef.current;
-    if (!client || !crdt) return;
-
-    setBootReady(false);
-    setBootError(null);
-    setPresetId(targetPreset);
+    if (!client) return;
 
     try {
-      const schema = forceReplace
-        ? await client.reset(targetPreset)
-        : await client.boot(targetPreset);
+      const summary = await client.inspectRlsSummary(persona);
+      const visMap: Record<string, number> = {};
+      for (const entry of summary) {
+        visMap[entry.table] = entry.visibleRows;
+      }
+      setRlsVisibleCounts(visMap);
 
-      const preset = getPreset(targetPreset);
-      crdt.hydrateFromIntrospectedSchema(targetPreset, schema, preset.diagnosticQueries, {
-        forceReplace,
-      });
+      const candidate =
+        tableOverride ??
+        (summary.some((s) => s.table === rlsTableRef.current)
+          ? rlsTableRef.current
+          : summary.find((s) => s.rlsEnabled)?.table ?? summary[0]?.table);
 
-      const currentState = crdt.getState();
-      lastAppliedStateRef.current = currentState;
-      lastStructSigRef.current = structuralSignature(currentState);
-      setDocState(currentState);
-      setRowCounts(buildRowCounts(schema));
-      setTotalRows(schema.totalRows);
-      setCanUndo(crdt.canUndo());
-      setCanRedo(crdt.canRedo());
-      setBootReady(true);
-    } catch (err) {
-      setBootError(err instanceof Error ? err.message : String(err));
+      if (candidate) {
+        rlsTableRef.current = candidate;
+        setRlsTable(candidate);
+        const detail = await client.inspectRls(candidate, persona, 25);
+        setRlsInspection(detail);
+      } else {
+        setRlsInspection(null);
+      }
+    } catch {
+      // Transient schema states during rapid editing do not crash workbench.
     }
   }, []);
+
+  const scheduleDdlReconcile = useCallback(
+    (nextState: StudioDocumentState) => {
+      const sig = structuralSignature(nextState);
+      if (sig === lastStructSigRef.current) return;
+
+      if (ddlTimerRef.current) clearTimeout(ddlTimerRef.current);
+      ddlTimerRef.current = setTimeout(async () => {
+        const client = workerRef.current;
+        const prevState = lastAppliedStateRef.current;
+        if (!client || !prevState) return;
+
+        const statements = compileSchemaDelta(prevState, nextState);
+        if (statements.length === 0) {
+          lastAppliedStateRef.current = nextState;
+          lastStructSigRef.current = sig;
+          return;
+        }
+
+        setDdlStatus('syncing');
+        setDdlError(null);
+        try {
+          const res = await client.applyDdl(statements, true);
+          lastAppliedStateRef.current = nextState;
+          lastStructSigRef.current = sig;
+          setRowCounts(buildRowCounts(res.stats));
+          setTotalRows(res.stats.totalRows);
+          setDdlStatus('idle');
+          void refreshRlsData(activePersonaRef.current);
+        } catch (err) {
+          setDdlStatus('error');
+          setDdlError(err instanceof Error ? err.message : String(err));
+        }
+      }, 150);
+    },
+    [refreshRlsData]
+  );
+
+  const bootPreset = useCallback(
+    async (targetPreset: PresetId, forceReplace = false) => {
+      const client = workerRef.current;
+      const crdt = crdtRef.current;
+      if (!client || !crdt) return;
+
+      setBootReady(false);
+      setBootError(null);
+      setPresetId(targetPreset);
+      setExplainPlan(null);
+      setBaselinePlan(null);
+      setQueryResult(null);
+      setQueryError(null);
+
+      try {
+        const schema = forceReplace
+          ? await client.reset(targetPreset)
+          : await client.boot(targetPreset);
+
+        const preset = getPreset(targetPreset);
+        crdt.hydrateFromIntrospectedSchema(targetPreset, schema, preset.diagnosticQueries, {
+          forceReplace,
+        });
+
+        const currentState = crdt.getState();
+        lastAppliedStateRef.current = currentState;
+        lastStructSigRef.current = structuralSignature(currentState);
+        setDocState(currentState);
+        setRowCounts(buildRowCounts(schema));
+        setTotalRows(schema.totalRows);
+        setSql(preset.diagnosticQueries[0]?.sql ?? 'SELECT 1;');
+        setCanUndo(crdt.canUndo());
+        setCanRedo(crdt.canRedo());
+        setBootReady(true);
+
+        const preferredTable =
+          schema.tables.find((t) => t.name === 'invoices')?.name ??
+          schema.tables.find((t) => t.rlsEnabled)?.name ??
+          schema.tables[0]?.name ??
+          '';
+        void refreshRlsData(activePersonaRef.current, preferredTable || undefined);
+      } catch (err) {
+        setBootError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [refreshRlsData]
+  );
 
   useEffect(() => {
     const resolvedRoomId = getOrCreateRoomId();
@@ -228,6 +342,141 @@ export function StudioWorkbench() {
     return () => window.removeEventListener('keydown', handleKey);
   }, []);
 
+  const handlePersonaChange = useCallback(
+    (next: RlsPersonaId) => {
+      activePersonaRef.current = next;
+      setActivePersona(next);
+      syncRef.current?.updateAwareness({ activePersona: next });
+      if (bootReady) {
+        void refreshRlsData(next);
+      }
+    },
+    [bootReady, refreshRlsData]
+  );
+
+  const handleRlsTableChange = useCallback(
+    (nextTable: string) => {
+      rlsTableRef.current = nextTable;
+      setRlsTable(nextTable);
+      if (bootReady) {
+        void refreshRlsData(activePersonaRef.current, nextTable);
+      }
+    },
+    [bootReady, refreshRlsData]
+  );
+
+  const handleRunSql = useCallback(async () => {
+    const client = workerRef.current;
+    if (!client || !bootReady) return;
+    setQueryRunning(true);
+    setQueryError(null);
+    setDockOpen(true);
+    setDockTab('sql');
+    try {
+      const res = await client.query({
+        sql,
+        maxRows: 500,
+        timeoutMs: 5000,
+        role: activePersonaRef.current,
+      });
+      setQueryResult(res);
+    } catch (err) {
+      if (err instanceof PgRpcError) {
+        setQueryError({ code: err.code, message: err.message, detail: err.detail });
+      } else {
+        setQueryError({ message: err instanceof Error ? err.message : String(err) });
+      }
+    } finally {
+      setQueryRunning(false);
+    }
+  }, [sql, bootReady]);
+
+  const handleRunExplain = useCallback(async () => {
+    const client = workerRef.current;
+    if (!client || !bootReady) return;
+    setQueryRunning(true);
+    setQueryError(null);
+    setDockOpen(true);
+    setDockTab('explain');
+    try {
+      const raw = await client.explain({
+        sql,
+        timeoutMs: 5000,
+        role: activePersonaRef.current,
+      });
+      const parsed = parseExplainResult(raw);
+      setExplainPlan(parsed);
+    } catch (err) {
+      setDockTab('sql');
+      if (err instanceof PgRpcError) {
+        setQueryError({ code: err.code, message: err.message, detail: err.detail });
+      } else {
+        setQueryError({ message: err instanceof Error ? err.message : String(err) });
+      }
+    } finally {
+      setQueryRunning(false);
+    }
+  }, [sql, bootReady]);
+
+  const handleApplySuggestedIndex = useCallback(
+    async (advice: BottleneckAdvice) => {
+      const client = workerRef.current;
+      const crdt = crdtRef.current;
+      if (!client || !crdt || !advice.suggestedIndexSql || !bootReady) return;
+
+      setApplyingIndexId(advice.id);
+      try {
+        if (explainPlan && !baselinePlan) {
+          setBaselinePlan(explainPlan);
+        }
+
+        const res = await client.applyDdl([advice.suggestedIndexSql], true);
+        setRowCounts(buildRowCounts(res.stats));
+        setTotalRows(res.stats.totalRows);
+
+        if (advice.suggestedIndex) {
+          const targetTable = crdt
+            .getState()
+            .tables.find((t) => t.name === advice.suggestedIndex!.tableName);
+          if (targetTable) {
+            const exists = crdt
+              .getState()
+              .indexes.some((i) => i.name === advice.suggestedIndex!.indexName);
+            if (!exists) {
+              crdt.addIndex({
+                tableId: targetTable.id,
+                name: advice.suggestedIndex.indexName,
+                columns: advice.suggestedIndex.columns,
+                unique: false,
+                method: 'btree',
+              });
+              const updatedState = crdt.getState();
+              lastAppliedStateRef.current = updatedState;
+              lastStructSigRef.current = structuralSignature(updatedState);
+            }
+          }
+        }
+
+        const afterRaw = await client.explain({
+          sql,
+          timeoutMs: 5000,
+          role: activePersonaRef.current,
+        });
+        setExplainPlan(parseExplainResult(afterRaw));
+      } catch (err) {
+        setQueryError({ message: err instanceof Error ? err.message : String(err) });
+      } finally {
+        setApplyingIndexId(null);
+      }
+    },
+    [bootReady, explainPlan, baselinePlan, sql]
+  );
+
+  const adviceList = useMemo(() => {
+    if (!explainPlan) return [];
+    return detectBottlenecks(explainPlan, docState?.tables, docState?.columns);
+  }, [explainPlan, docState]);
+
   const handleSelectionChange = useCallback((ids: Set<string>) => {
     setSelectedIds(ids);
     const first = ids.values().next().value ?? null;
@@ -240,7 +489,6 @@ export function StudioWorkbench() {
   const handleMoveTables = useCallback(
     (updates: Array<{ id: string; x: number; y: number }>, commit: boolean) => {
       if (!commit) {
-        // Throttled live movement syncs to peer tabs via Yjs.
         crdtRef.current?.moveTables(updates);
         return;
       }
@@ -297,12 +545,14 @@ export function StudioWorkbench() {
             : messages.boot.ready;
 
   const isOffline = syncMode === 'offline';
+  const presetQueries = getPreset(presetId).diagnosticQueries;
+  const activeRlsTableObj = docState?.tables.find((t) => t.name === rlsTable);
 
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
       {/* Top Toolbar */}
       <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-strong)] bg-[var(--bg-surface)] px-3">
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2">
           <Link
             href="/"
             className="flex shrink-0 items-center gap-2 font-mono text-sm font-semibold tracking-tight text-[var(--ink-primary)]"
@@ -319,7 +569,7 @@ export function StudioWorkbench() {
             value={presetId}
             aria-label={messages.presets.label}
             onChange={(e) => void bootPreset(e.target.value as PresetId, true)}
-            className="max-w-[140px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-1 font-mono text-[11px] text-[var(--ink-primary)] sm:max-w-none"
+            className="max-w-[125px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-1 font-mono text-[11px] text-[var(--ink-primary)] sm:max-w-none"
           >
             {PRESET_LIST.map((p) => (
               <option key={p.id} value={p.id}>
@@ -332,7 +582,7 @@ export function StudioWorkbench() {
             type="button"
             onClick={() => void bootPreset(presetId, true)}
             title={messages.presets.resetDb}
-            className="hidden items-center gap-1 border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-1 font-mono text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] md:inline-flex"
+            className="hidden items-center gap-1 border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-1 font-mono text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] xl:inline-flex"
           >
             <RotateCcw className="h-3 w-3" />
             {messages.presets.resetDb}
@@ -351,10 +601,9 @@ export function StudioWorkbench() {
             type="button"
             onClick={() => crdtRef.current?.applyAutoLayout()}
             title={messages.toolbar.autoLayout}
-            className="hidden items-center gap-1 border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-1 font-mono text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] lg:inline-flex"
+            className="hidden items-center gap-1 border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-1 font-mono text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] xl:inline-flex"
           >
             <LayoutGrid className="h-3 w-3" />
-            {messages.toolbar.autoLayout}
           </button>
 
           <div className="hidden items-center border border-[var(--border-strong)] bg-[var(--bg-elevated)] sm:flex">
@@ -379,11 +628,29 @@ export function StudioWorkbench() {
               <Redo2 className="h-3.5 w-3.5" />
             </button>
           </div>
+
+          {/* RLS Persona Switcher */}
+          <div className="hidden items-center gap-1 border border-[var(--accent-emerald)]/45 bg-[var(--accent-emerald)]/8 px-2 py-0.5 md:flex">
+            <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-emerald)]" />
+            <select
+              data-testid="rls-persona-select"
+              aria-label={messages.workbench.personaLabel}
+              value={activePersona}
+              onChange={(e) => handlePersonaChange(e.target.value as RlsPersonaId)}
+              className="bg-transparent font-mono text-[10.5px] font-medium text-[var(--accent-emerald)] focus:outline-none"
+            >
+              {RLS_PERSONA_LIST.map((p) => (
+                <option key={p.id} value={p.id} className="bg-[var(--bg-elevated)] text-[var(--ink-primary)]">
+                  {messages.rls.personas[p.id]}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
           <span
-            className="hidden items-center gap-1 border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2 py-1 font-mono text-[10.5px] tabular-nums text-[var(--ink-secondary)] xl:inline-flex"
+            className="hidden items-center gap-1 border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2 py-1 font-mono text-[10.5px] tabular-nums text-[var(--ink-secondary)] 2xl:inline-flex"
             data-testid="peer-count-badge"
           >
             <span
@@ -406,9 +673,7 @@ export function StudioWorkbench() {
           >
             {isOffline ? <WifiOff className="h-3 w-3" /> : <Wifi className="h-3 w-3" />}
             <span className="hidden lg:inline">
-              {isOffline
-                ? messages.toolbar.reconnectSync
-                : messages.toolbar.simulateOffline}
+              {isOffline ? messages.toolbar.reconnectSync : messages.toolbar.simulateOffline}
             </span>
           </button>
 
@@ -416,10 +681,10 @@ export function StudioWorkbench() {
             type="button"
             onClick={handleSplitPeer}
             data-testid="split-peer-btn"
-            className="hidden items-center gap-1 border border-[var(--accent-cobalt)]/50 bg-[var(--accent-cobalt)]/10 px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--accent-cobalt)] hover:bg-[var(--accent-cobalt)]/20 md:inline-flex"
+            className="hidden items-center gap-1 border border-[var(--accent-cobalt)]/50 bg-[var(--accent-cobalt)]/10 px-2 py-1 font-mono text-[11px] font-medium text-[var(--accent-cobalt)] hover:bg-[var(--accent-cobalt)]/20 md:inline-flex"
           >
             <ExternalLink className="h-3 w-3" />
-            {messages.toolbar.splitPeer}
+            <span className="hidden xl:inline">{messages.toolbar.splitPeer}</span>
           </button>
 
           <button
@@ -469,7 +734,9 @@ export function StudioWorkbench() {
         <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2">
           <div className="flex items-center justify-between gap-4 font-mono text-[11px]">
             <span className="text-[var(--ink-primary)]">
-              {bootError ? `${messages.boot.failed}: ${bootError}` : `${messages.boot.title} — ${stageLabel}`}
+              {bootError
+                ? `${messages.boot.failed}: ${bootError}`
+                : `${messages.boot.title} — ${stageLabel}`}
             </span>
             {bootError ? (
               <button
@@ -520,9 +787,8 @@ export function StudioWorkbench() {
         </button>
       </div>
 
-      {/* Main Workspace */}
+      {/* Main Split Area: Canvas + Right Inspector */}
       <main className="relative flex min-h-0 flex-1 overflow-hidden">
-        {/* Desktop Canvas (or Mobile canvas tab) */}
         <div
           className={`relative min-w-0 flex-1 ${
             mobileView === 'tables' ? 'hidden md:block' : 'block'
@@ -534,6 +800,9 @@ export function StudioWorkbench() {
             relations={docState?.relations ?? []}
             indexes={docState?.indexes ?? []}
             rowCounts={rowCounts}
+            rlsVisibleCounts={rlsVisibleCounts}
+            heatByTable={explainPlan?.heatByTable}
+            focusedTableName={focusedTableName}
             selectedIds={selectedIds}
             peers={peers}
             labels={{
@@ -612,6 +881,137 @@ export function StudioWorkbench() {
         )}
       </main>
 
+      {/* Bottom Diagnostics Dock: SQL / EXPLAIN ANALYZE / RLS Sandbox */}
+      <section
+        className={`flex shrink-0 flex-col border-t border-[var(--border-strong)] bg-[var(--bg-surface)] ${
+          dockOpen ? 'h-[310px] sm:h-[320px]' : 'h-9'
+        }`}
+      >
+        <div className="flex h-9 shrink-0 items-center justify-between border-b border-[var(--border-hairline)] px-2">
+          <div className="flex items-center gap-0.5 overflow-x-auto font-mono text-[11px]">
+            <button
+              type="button"
+              data-testid="dock-tab-sql"
+              onClick={() => {
+                setDockOpen(true);
+                setDockTab('sql');
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 ${
+                dockOpen && dockTab === 'sql'
+                  ? 'border-b-2 border-[var(--accent-cobalt)] font-semibold text-[var(--ink-primary)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <TerminalSquare className="h-3.5 w-3.5" />
+              {messages.workbench.tabs.sql}
+            </button>
+            <button
+              type="button"
+              data-testid="dock-tab-explain"
+              onClick={() => {
+                setDockOpen(true);
+                setDockTab('explain');
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 ${
+                dockOpen && dockTab === 'explain'
+                  ? 'border-b-2 border-[var(--accent-cobalt)] font-semibold text-[var(--ink-primary)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <Activity className="h-3.5 w-3.5" />
+              {messages.workbench.tabs.explain}
+              {adviceList.length > 0 && (
+                <span className="bg-[var(--accent-terracotta)]/15 px-1.5 text-[9.5px] font-semibold tabular-nums text-[var(--accent-terracotta)]">
+                  {adviceList.length}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              data-testid="dock-tab-rls"
+              onClick={() => {
+                setDockOpen(true);
+                setDockTab('rls');
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 ${
+                dockOpen && dockTab === 'rls'
+                  ? 'border-b-2 border-[var(--accent-emerald)] font-semibold text-[var(--ink-primary)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {messages.workbench.tabs.rls}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setDockOpen((prev) => !prev)}
+            aria-label={dockOpen ? messages.workbench.collapseDock : messages.workbench.openDock}
+            className="flex h-7 w-7 items-center justify-center text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+          >
+            {dockOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+          </button>
+        </div>
+
+        {dockOpen && (
+          <div className="min-h-0 flex-1 overflow-hidden">
+            {dockTab === 'sql' && (
+              <SqlEditorPanel
+                sql={sql}
+                onSqlChange={setSql}
+                diagnosticQueries={presetQueries}
+                tables={docState?.tables ?? []}
+                columns={docState?.columns ?? []}
+                result={queryResult}
+                error={queryError}
+                running={queryRunning}
+                messages={messages.sql}
+                onRunSql={() => void handleRunSql()}
+                onRunExplain={() => void handleRunExplain()}
+              />
+            )}
+            {dockTab === 'explain' && (
+              <ExplainPanel
+                plan={explainPlan}
+                baselinePlan={baselinePlan}
+                adviceList={adviceList}
+                applyingIndexId={applyingIndexId}
+                explainMessages={messages.explain}
+                benchmarkMessages={messages.benchmark}
+                onHoverTable={setFocusedTableName}
+                onPinBaseline={() => explainPlan && setBaselinePlan(explainPlan)}
+                onClearBaseline={() => setBaselinePlan(null)}
+                onApplySuggestedIndex={(adv) => void handleApplySuggestedIndex(adv)}
+              />
+            )}
+            {dockTab === 'rls' && (
+              <RlsSandboxPanel
+                tables={docState?.tables ?? []}
+                activeTable={rlsTable}
+                activePersona={activePersona}
+                inspection={rlsInspection}
+                policies={
+                  activeRlsTableObj && docState
+                    ? docState.policies.filter((p) => p.tableId === activeRlsTableObj.id)
+                    : []
+                }
+                messages={messages.rlsSandbox}
+                personaLabels={messages.rls.personas}
+                onChangeTable={handleRlsTableChange}
+                onChangePersona={handlePersonaChange}
+                onAddPolicy={(pol) => crdtRef.current?.upsertPolicy(pol)}
+                onTogglePolicy={(id, enabled) => {
+                  const existing = docState?.policies.find((p) => p.id === id);
+                  if (existing) crdtRef.current?.upsertPolicy({ ...existing, enabled });
+                }}
+                onDeletePolicy={(id) => crdtRef.current?.deletePolicy(id)}
+              />
+            )}
+          </div>
+        )}
+      </section>
+
       {/* Bottom Status Bar */}
       <footer className="flex h-7 shrink-0 items-center justify-between gap-3 border-t border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 font-mono text-[10.5px] tabular-nums text-[var(--ink-secondary)]">
         <div className="flex min-w-0 items-center gap-3">
@@ -631,7 +1031,8 @@ export function StudioWorkbench() {
           </span>
           <span className="hidden text-[var(--border-strong)] sm:inline">|</span>
           <span className="hidden truncate sm:inline">
-            {messages.toolbar.roomLabel}: <strong className="text-[var(--ink-primary)]">{roomId}</strong>
+            {messages.toolbar.roomLabel}:{' '}
+            <strong className="text-[var(--ink-primary)]">{roomId}</strong>
           </span>
         </div>
 

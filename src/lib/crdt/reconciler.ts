@@ -44,7 +44,7 @@ function buildCreateTableSql(table: StudioTable, columns: StudioColumn[]): strin
 function buildCreateIndexSql(table: StudioTable, idx: StudioIndex): string {
   const uniqueKw = idx.unique ? 'UNIQUE ' : '';
   const colsSql = idx.columns.map(quoteIdent).join(', ');
-  return `CREATE ${uniqueKw}INDEX ${quoteIdent(idx.name)} ON "public".${quoteIdent(table.name)} USING ${idx.method} (${colsSql});`;
+  return `CREATE ${uniqueKw}INDEX IF NOT EXISTS ${quoteIdent(idx.name)} ON "public".${quoteIdent(table.name)} USING ${idx.method} (${colsSql});`;
 }
 
 function buildCreatePolicySql(table: StudioTable, pol: StudioPolicy): string {

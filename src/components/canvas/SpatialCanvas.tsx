@@ -47,6 +47,7 @@ interface SpatialCanvasProps {
   rowCounts: Record<string, number>;
   rlsVisibleCounts?: Record<string, number>;
   heatByTable?: Record<string, 'low' | 'medium' | 'high' | 'critical'>;
+  focusedTableName?: string | null;
   selectedIds: Set<string>;
   peers: PeerAwarenessState[];
   labels: {
@@ -75,6 +76,7 @@ export function SpatialCanvas({
   rowCounts,
   rlsVisibleCounts,
   heatByTable,
+  focusedTableName,
   selectedIds,
   peers,
   labels,
@@ -623,6 +625,7 @@ export function SpatialCanvas({
                 lod={lod}
                 selected={selectedIds.has(t.id)}
                 heatLevel={heatByTable?.[t.name] ?? null}
+                focusedByExplain={focusedTableName === t.name}
                 peerSelections={peerSelectionsByTable.get(t.id) ?? []}
                 highlightedColumnKeys={highlightedColumnKeys}
                 rlsOnLabel={labels.rlsOn}
