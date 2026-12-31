@@ -2,6 +2,8 @@
 
 **Browser-Native PostgreSQL (WebAssembly) + CRDT Multiplayer Visual Schema, `EXPLAIN ANALYZE` & RLS Studio.**
 
+**Live Demo:** [https://quarry.efeinan.dev](https://quarry.efeinan.dev) · [Open Studio](https://quarry.efeinan.dev/studio)
+
 Quarry is the **#02 flagship portfolio project** for `efeinan.dev`, designed to complement **Rota** (server-side multi-tenant SaaS, PostgreSQL 17 RLS, Shadow DOM SDK, SSRF-safe HMAC webhooks) by proving the opposite side of the engineering stack:
 
 - **Real In-Browser PostgreSQL Engine** (`@electric-sql/pglite` in a dedicated Web Worker)
