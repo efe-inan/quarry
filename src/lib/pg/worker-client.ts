@@ -205,6 +205,14 @@ export class PgWorkerClient {
     return { appliedCount: res.appliedCount, stats: res.stats };
   }
 
+  async importDdl(sql: string): Promise<IntrospectedSchema> {
+    const res = await this.send<Extract<WorkerPayload, { kind: 'BOOT_OK' }>>({
+      type: 'IMPORT_DDL',
+      sql,
+    });
+    return res.stats;
+  }
+
   async introspect(): Promise<IntrospectedSchema> {
     const res = await this.send<Extract<WorkerPayload, { kind: 'INTROSPECT_OK' }>>({
       type: 'INTROSPECT',

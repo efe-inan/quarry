@@ -98,6 +98,10 @@ async function executeRequest(req: WorkerRequest): Promise<WorkerPayload> {
       });
       return { kind: 'DDL_OK', ...result };
     }
+    case 'IMPORT_DDL': {
+      const stats = await engine.importDdl(req.sql);
+      return { kind: 'BOOT_OK', presetId: 'blank', stats };
+    }
     case 'INTROSPECT': {
       const stats = await engine.introspect();
       return { kind: 'INTROSPECT_OK', stats };

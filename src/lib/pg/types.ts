@@ -210,6 +210,11 @@ export type WorkerRequest =
       statements: string[];
       runAnalyze?: boolean;
     }
+  | {
+      id: string;
+      type: 'IMPORT_DDL';
+      sql: string;
+    }
   | { id: string; type: 'INTROSPECT' }
   | {
       id: string;

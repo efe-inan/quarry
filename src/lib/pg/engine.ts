@@ -397,6 +397,28 @@ export class QuarryPgEngine {
     return { appliedCount: statements.length, stats };
   }
 
+  async importDdl(sql: string): Promise<IntrospectedSchema> {
+    const trimmed = sql.trim();
+    if (!trimmed) {
+      throw new QuarryEngineError('EMPTY_DDL', 'DDL SQL cannot be empty.');
+    }
+
+    await this.db.exec(`SET statement_timeout = '${MAX_TIMEOUT_MS}ms';`);
+    try {
+      await this.db.exec('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;');
+      await this.db.exec(BOOTSTRAP_ROLES_SQL);
+      await this.db.exec(trimmed);
+      await this.db.exec(
+        'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon, authenticated;'
+      );
+      await this.db.exec('ANALYZE;');
+    } finally {
+      await this.db.exec('RESET statement_timeout;').catch(() => {});
+    }
+
+    return this.introspect();
+  }
+
   async introspect(): Promise<IntrospectedSchema> {
     const tablesRes = await this.db.query<{
       name: string;

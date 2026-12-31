@@ -4,8 +4,12 @@ import {
   Activity,
   ChevronDown,
   ChevronUp,
+  Command,
+  Compass,
   Database,
   ExternalLink,
+  FileCode2,
+  Keyboard,
   Languages,
   LayoutGrid,
   Moon,
@@ -46,9 +50,13 @@ import type {
   RlsPersonaId,
 } from '@/lib/pg/types';
 import { PgRpcError, PgWorkerClient } from '@/lib/pg/worker-client';
+import { CommandPalette, type PaletteCommand } from './CommandPalette';
 import { ExplainPanel } from './ExplainPanel';
+import { GuidedChecklist, type ChecklistProgress } from './GuidedChecklist';
 import { RlsSandboxPanel } from './RlsSandboxPanel';
 import { SchemaInspectorDrawer } from './SchemaInspectorDrawer';
+import { SchemaToolsModal, type ToolsTab } from './SchemaToolsModal';
+import { ShortcutsModal } from './ShortcutsModal';
 import { SqlEditorPanel } from './SqlEditorPanel';
 
 type DockTab = 'sql' | 'explain' | 'rls';
@@ -163,6 +171,18 @@ export function StudioWorkbench() {
   const [rlsTable, setRlsTable] = useState<string>('invoices');
   const [rlsInspection, setRlsInspection] = useState<RlsInspectPayload | null>(null);
 
+  // Phase 4: Tools Modal, Command Palette, Shortcuts & 60s Guided Checklist
+  const [toolsModalTab, setToolsModalTab] = useState<ToolsTab | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [checklistVisible, setChecklistVisible] = useState(true);
+  const [checklistProgress, setChecklistProgress] = useState<ChecklistProgress>({
+    ranExplain: false,
+    appliedIndex: false,
+    switchedRls: false,
+    testedMultiplayer: false,
+  });
+
   const activePersonaRef = useRef<RlsPersonaId>('postgres');
   const rlsTableRef = useRef<string>('invoices');
 
@@ -257,6 +277,9 @@ export function StudioWorkbench() {
         crdt.hydrateFromIntrospectedSchema(targetPreset, schema, preset.diagnosticQueries, {
           forceReplace,
         });
+        if (forceReplace || crdt.getState().snapshots.length === 0) {
+          crdt.saveSnapshot(messages.migration.initialLabel);
+        }
 
         const currentState = crdt.getState();
         lastAppliedStateRef.current = currentState;
@@ -279,12 +302,21 @@ export function StudioWorkbench() {
         setBootError(err instanceof Error ? err.message : String(err));
       }
     },
-    [refreshRlsData]
+    [refreshRlsData, messages.migration.initialLabel]
   );
 
   useEffect(() => {
     const resolvedRoomId = getOrCreateRoomId();
-    queueMicrotask(() => setRoomId(resolvedRoomId));
+    queueMicrotask(() => {
+      setRoomId(resolvedRoomId);
+      try {
+        if (localStorage.getItem('quarry_checklist_dismissed') === '1') {
+          setChecklistVisible(false);
+        }
+      } catch {
+        // Ignore storage errors in sandboxed tabs.
+      }
+    });
 
     const crdt = new QuarryCrdtDoc();
     crdtRef.current = crdt;
@@ -293,7 +325,14 @@ export function StudioWorkbench() {
       roomId: resolvedRoomId,
       crdt,
       enableIndexedDb: true,
-      onPeersChange: (nextPeers) => setPeers(nextPeers),
+      onPeersChange: (nextPeers) => {
+        setPeers(nextPeers);
+        if (nextPeers.length > 0) {
+          setChecklistProgress((prev) =>
+            prev.testedMultiplayer ? prev : { ...prev, testedMultiplayer: true }
+          );
+        }
+      },
       onModeChange: (mode) => setSyncMode(mode),
       onIndexedDbSynced: () => setIdbPersisted(true),
     });
@@ -327,11 +366,23 @@ export function StudioWorkbench() {
     };
   }, [bootPreset, scheduleDdlReconcile]);
 
-  // Global Undo/Redo keyboard shortcuts (strictly local user origin via Y.UndoManager)
+  // Global shortcuts: Cmd/Ctrl+K (Palette), ? (Shortcuts), Cmd/Ctrl+Z (Local Undo/Redo)
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+        return;
+      }
+
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) crdtRef.current?.redo();
@@ -347,6 +398,11 @@ export function StudioWorkbench() {
       activePersonaRef.current = next;
       setActivePersona(next);
       syncRef.current?.updateAwareness({ activePersona: next });
+      if (next !== 'postgres') {
+        setChecklistProgress((prev) =>
+          prev.switchedRls ? prev : { ...prev, switchedRls: true }
+        );
+      }
       if (bootReady) {
         void refreshRlsData(next);
       }
@@ -406,6 +462,9 @@ export function StudioWorkbench() {
       });
       const parsed = parseExplainResult(raw);
       setExplainPlan(parsed);
+      setChecklistProgress((prev) =>
+        prev.ranExplain ? prev : { ...prev, ranExplain: true }
+      );
     } catch (err) {
       setDockTab('sql');
       if (err instanceof PgRpcError) {
@@ -463,6 +522,11 @@ export function StudioWorkbench() {
           role: activePersonaRef.current,
         });
         setExplainPlan(parseExplainResult(afterRaw));
+        setChecklistProgress((prev) => ({
+          ...prev,
+          ranExplain: true,
+          appliedIndex: true,
+        }));
       } catch (err) {
         setQueryError({ message: err instanceof Error ? err.message : String(err) });
       } finally {
@@ -513,19 +577,96 @@ export function StudioWorkbench() {
     handleSelectionChange(new Set([id]));
   }, [handleSelectionChange]);
 
-  const handleSplitPeer = () => {
+  const handleSplitPeer = useCallback(() => {
     if (typeof window === 'undefined') return;
+    setChecklistProgress((prev) =>
+      prev.testedMultiplayer ? prev : { ...prev, testedMultiplayer: true }
+    );
     const url = new URL(window.location.href);
     url.searchParams.set('room', roomId);
     url.searchParams.set('peer', String(Date.now()).slice(-4));
     window.open(url.toString(), '_blank', 'noopener');
-  };
+  }, [roomId]);
 
-  const handleToggleOffline = () => {
+  const handleToggleOffline = useCallback(() => {
     const sync = syncRef.current;
     if (!sync) return;
+    setChecklistProgress((prev) =>
+      prev.testedMultiplayer ? prev : { ...prev, testedMultiplayer: true }
+    );
     sync.setPartitioned(!sync.isPartitioned());
-  };
+  }, []);
+
+  const handleImportDdl = useCallback(
+    async (rawSql: string) => {
+      const client = workerRef.current;
+      const crdt = crdtRef.current;
+      if (!client || !crdt) return;
+
+      const schema = await client.importDdl(rawSql);
+      crdt.hydrateFromIntrospectedSchema('blank', schema, [], { forceReplace: true });
+      crdt.saveSnapshot(messages.migration.initialLabel);
+      const currentState = crdt.getState();
+      lastAppliedStateRef.current = currentState;
+      lastStructSigRef.current = structuralSignature(currentState);
+      setPresetId('blank');
+      setDocState(currentState);
+      setRowCounts(buildRowCounts(schema));
+      setTotalRows(schema.totalRows);
+      setSelectedIds(new Set());
+      void refreshRlsData(activePersonaRef.current, schema.tables[0]?.name);
+    },
+    [messages.migration.initialLabel, refreshRlsData]
+  );
+
+  const handleDismissChecklist = useCallback(() => {
+    setChecklistVisible(false);
+    try {
+      localStorage.setItem('quarry_checklist_dismissed', '1');
+    } catch {
+      // Ignore storage errors.
+    }
+  }, []);
+
+  const paletteCommands = useMemo<PaletteCommand[]>(
+    () => [
+      { id: 'run-sql', label: messages.palette.actions.runSql, shortcut: '⌘↵', onRun: () => void handleRunSql() },
+      { id: 'run-explain', label: messages.palette.actions.runExplain, shortcut: '⌘⇧↵', onRun: () => void handleRunExplain() },
+      {
+        id: 'open-rls',
+        label: messages.palette.actions.openRls,
+        onRun: () => {
+          setDockOpen(true);
+          setDockTab('rls');
+        },
+      },
+      { id: 'open-import', label: messages.palette.actions.openImport, onRun: () => setToolsModalTab('import') },
+      { id: 'open-diff', label: messages.palette.actions.openDiff, onRun: () => setToolsModalTab('diff') },
+      { id: 'open-export', label: messages.palette.actions.openExport, onRun: () => setToolsModalTab('export') },
+      { id: 'new-table', label: messages.palette.actions.newTable, onRun: handleAddTable },
+      { id: 'auto-layout', label: messages.palette.actions.autoLayout, onRun: () => crdtRef.current?.applyAutoLayout() },
+      { id: 'split-peer', label: messages.palette.actions.splitPeer, onRun: handleSplitPeer },
+      { id: 'toggle-offline', label: messages.palette.actions.toggleOffline, onRun: handleToggleOffline },
+      { id: 'undo', label: messages.palette.actions.undo, shortcut: '⌘Z', onRun: () => crdtRef.current?.undo() },
+      { id: 'redo', label: messages.palette.actions.redo, shortcut: '⌘⇧Z', onRun: () => crdtRef.current?.redo() },
+      { id: 'reset-db', label: messages.palette.actions.resetDb, onRun: () => void bootPreset(presetId, true) },
+      { id: 'toggle-theme', label: messages.palette.actions.toggleTheme, onRun: toggleTheme },
+      { id: 'toggle-locale', label: messages.palette.actions.toggleLocale, onRun: toggleLocale },
+      { id: 'shortcuts', label: messages.palette.actions.shortcuts, shortcut: '?', onRun: () => setShortcutsOpen(true) },
+    ],
+    [
+      messages.palette.actions,
+      handleRunSql,
+      handleRunExplain,
+      handleAddTable,
+      handleSplitPeer,
+      handleToggleOffline,
+      bootPreset,
+      presetId,
+      toggleTheme,
+      toggleLocale,
+    ]
+  );
 
   const selectedTable = useMemo(() => {
     if (!docState || selectedIds.size !== 1) return null;
@@ -689,6 +830,36 @@ export function StudioWorkbench() {
 
           <button
             type="button"
+            onClick={() => setToolsModalTab('export')}
+            data-testid="open-tools-btn"
+            className="hidden items-center gap-1 border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-1 font-mono text-[11px] text-[var(--ink-primary)] hover:bg-[var(--bg-canvas)] sm:inline-flex"
+          >
+            <FileCode2 className="h-3 w-3" />
+            <span className="hidden lg:inline">{messages.tools.openButton}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            data-testid="open-palette-btn"
+            aria-label={messages.palette.placeholder}
+            className="hidden h-7 items-center gap-1 border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 font-mono text-[10.5px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] md:inline-flex"
+          >
+            <Command className="h-3 w-3" />
+            <span>K</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShortcutsOpen(true)}
+            aria-label={messages.shortcuts.title}
+            className="hidden h-7 w-7 items-center justify-center border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] xl:inline-flex"
+          >
+            <Keyboard className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
             onClick={toggleLocale}
             aria-label={messages.preferences.switchLocale}
             className="inline-flex h-7 items-center gap-1 border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 font-mono text-[10.5px] font-semibold text-[var(--ink-primary)]"
@@ -822,6 +993,20 @@ export function StudioWorkbench() {
             onCursorMove={handleCursorMove}
             onAutoLayout={() => crdtRef.current?.applyAutoLayout()}
           />
+
+          {checklistVisible && !selectedTable && (
+            <GuidedChecklist
+              progress={checklistProgress}
+              messages={messages.checklist}
+              onDismiss={handleDismissChecklist}
+              onJumpExplain={() => void handleRunExplain()}
+              onJumpRls={() => {
+                setDockOpen(true);
+                setDockTab('rls');
+              }}
+              onJumpMultiplayer={handleSplitPeer}
+            />
+          )}
         </div>
 
         {/* Mobile Table Inspect List */}
@@ -1058,9 +1243,52 @@ export function StudioWorkbench() {
               {messages.sync.persisted}
             </span>
           )}
+          {!checklistVisible && (
+            <button
+              type="button"
+              onClick={() => setChecklistVisible(true)}
+              className="inline-flex items-center gap-1 text-[var(--accent-cobalt)] hover:underline"
+            >
+              <Compass className="h-3 w-3" />
+              {messages.checklist.reopen}
+            </button>
+          )}
           <span className="text-[var(--ink-primary)]">{messages.sync[syncMode]}</span>
         </div>
       </footer>
+
+      {toolsModalTab && docState && (
+        <SchemaToolsModal
+          initialTab={toolsModalTab}
+          docState={docState}
+          messages={{
+            tools: messages.tools,
+            importDdl: messages.importDdl,
+            migration: messages.migration,
+            exports: messages.exports,
+          }}
+          onClose={() => setToolsModalTab(null)}
+          onImportDdl={handleImportDdl}
+          onSaveSnapshot={(label) => crdtRef.current!.saveSnapshot(label)}
+        />
+      )}
+
+      {paletteOpen && (
+        <CommandPalette
+          commands={paletteCommands}
+          tables={docState?.tables ?? []}
+          messages={messages.palette}
+          onSelectTable={(tid) => handleSelectionChange(new Set([tid]))}
+          onClose={() => setPaletteOpen(false)}
+        />
+      )}
+
+      {shortcutsOpen && (
+        <ShortcutsModal
+          messages={messages.shortcuts}
+          onClose={() => setShortcutsOpen(false)}
+        />
+      )}
     </div>
   );
 }
