@@ -1,8 +1,10 @@
 'use client';
 
-import { Plus, ShieldCheck, ShieldOff, Trash2 } from 'lucide-react';
+import NumberFlow, { NumberFlowGroup } from '@number-flow/react';
+import { Plus, ShieldOff, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { formatMessage, type Messages } from '@/i18n';
+import { RlsShieldIcon } from '@/components/icons/QuarryIcons';
+import { formatMessage, type Locale, type Messages } from '@/i18n';
 import type { StudioPolicy, StudioTable } from '@/lib/crdt/types';
 import { RLS_PERSONA_LIST } from '@/lib/pg/personas';
 import type { RlsInspectPayload, RlsPersonaId } from '@/lib/pg/types';
@@ -13,6 +15,7 @@ interface RlsSandboxPanelProps {
   activePersona: RlsPersonaId;
   inspection: RlsInspectPayload | null;
   policies: StudioPolicy[];
+  locale: Locale;
   messages: Messages['rlsSandbox'];
   personaLabels: Messages['rls']['personas'];
   onChangeTable: (table: string) => void;
@@ -34,6 +37,7 @@ export function RlsSandboxPanel({
   activePersona,
   inspection,
   policies,
+  locale,
   messages,
   personaLabels,
   onChangeTable,
@@ -42,6 +46,7 @@ export function RlsSandboxPanel({
   onTogglePolicy,
   onDeletePolicy,
 }: RlsSandboxPanelProps) {
+  const numberLocale = locale === 'tr' ? 'tr-TR' : 'en-US';
   const [sampleTab, setSampleTab] = useState<'visible' | 'blocked'>('visible');
   const [polName, setPolName] = useState('');
   const [polCmd, setPolCmd] = useState<StudioPolicy['command']>('SELECT');
@@ -91,13 +96,13 @@ export function RlsSandboxPanel({
       <div className="flex min-h-0 w-full flex-col gap-2.5 overflow-y-auto lg:w-[42%]">
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="mb-1 block font-mono text-[9.5px] uppercase tracking-wider text-[var(--ink-muted)]">
+            <label className="mb-1 block font-mono text-[10px] text-[var(--ink-muted)]">
               {messages.tableLabel}
             </label>
             <select
               value={activeTable}
               onChange={(e) => onChangeTable(e.target.value)}
-              className="w-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-1 font-mono text-[11px]"
+              className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-1 font-mono text-[11px]"
             >
               {tables.map((t) => (
                 <option key={t.id} value={t.name}>
@@ -107,13 +112,13 @@ export function RlsSandboxPanel({
             </select>
           </div>
           <div>
-            <label className="mb-1 block font-mono text-[9.5px] uppercase tracking-wider text-[var(--ink-muted)]">
+            <label className="mb-1 block font-mono text-[10px] text-[var(--ink-muted)]">
               {messages.personaLabel}
             </label>
             <select
               value={activePersona}
               onChange={(e) => onChangePersona(e.target.value as RlsPersonaId)}
-              className="w-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-1 font-mono text-[11px]"
+              className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-1 font-mono text-[11px]"
             >
               {RLS_PERSONA_LIST.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -126,53 +131,62 @@ export function RlsSandboxPanel({
 
         {/* Summary Counters */}
         {inspection && (
-          <div className="grid grid-cols-3 divide-x divide-[var(--border-hairline)] border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono tabular-nums">
-            <div className="p-2">
-              <p className="text-[9.5px] uppercase text-[var(--ink-muted)]">
-                {messages.totalRows}
-              </p>
-              <p className="text-sm font-semibold text-[var(--ink-primary)]">
-                {inspection.totalRows.toLocaleString()}
-              </p>
+          <NumberFlowGroup>
+            <div className="quarry-shadow-sm grid grid-cols-3 divide-x divide-[var(--border-hairline)] overflow-hidden rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] font-mono tabular-nums">
+              <div className="p-2">
+                <p className="text-[10px] text-[var(--ink-muted)]">
+                  {messages.totalRows}
+                </p>
+                <p
+                  data-value={inspection.totalRows}
+                  className="text-sm font-semibold text-[var(--ink-primary)]"
+                >
+                  <NumberFlow value={inspection.totalRows} locales={numberLocale} />
+                </p>
+              </div>
+              <div className="p-2">
+                <p className="text-[10px] text-[var(--accent-emerald)]">
+                  {messages.visibleRows}
+                </p>
+                <p
+                  data-testid="rls-visible-count"
+                  data-value={inspection.visibleRows}
+                  className="text-sm font-semibold text-[var(--accent-emerald)]"
+                >
+                  <NumberFlow value={inspection.visibleRows} locales={numberLocale} />
+                </p>
+              </div>
+              <div className="p-2">
+                <p className="text-[10px] text-[var(--accent-terracotta)]">
+                  {messages.blockedRows}
+                </p>
+                <p
+                  data-value={inspection.blockedRows}
+                  className="text-sm font-semibold text-[var(--accent-terracotta)]"
+                >
+                  <NumberFlow value={inspection.blockedRows} locales={numberLocale} />
+                </p>
+              </div>
             </div>
-            <div className="p-2">
-              <p className="text-[9.5px] uppercase text-[var(--accent-emerald)]">
-                {messages.visibleRows}
-              </p>
-              <p
-                data-testid="rls-visible-count"
-                className="text-sm font-semibold text-[var(--accent-emerald)]"
-              >
-                {inspection.visibleRows.toLocaleString()}
-              </p>
-            </div>
-            <div className="p-2">
-              <p className="text-[9.5px] uppercase text-[var(--accent-terracotta)]">
-                {messages.blockedRows}
-              </p>
-              <p className="text-sm font-semibold text-[var(--accent-terracotta)]">
-                {inspection.blockedRows.toLocaleString()}
-              </p>
-            </div>
-          </div>
+          </NumberFlowGroup>
         )}
 
         {/* Rolled-back TX preview */}
         {inspection && (
           <div>
-            <p className="mb-1 font-mono text-[9.5px] uppercase tracking-wider text-[var(--ink-muted)]">
+            <p className="mb-1 font-mono text-[10px] text-[var(--ink-muted)]">
               {messages.transactionPreview}
             </p>
-            <pre className="overflow-x-auto border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-2 font-mono text-[10px] leading-relaxed text-[var(--ink-secondary)]">
+            <pre className="overflow-x-auto rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-2 font-mono text-[10px] leading-relaxed text-[var(--ink-secondary)]">
               {inspection.sqlPreview}
             </pre>
           </div>
         )}
 
         {/* Live Policy Editor */}
-        <div className="space-y-2 border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2.5">
-          <h3 className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-            <ShieldCheck className="h-3 w-3 text-[var(--accent-emerald)]" />
+        <div className="quarry-shadow-sm space-y-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-2.5">
+          <h3 className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold text-[var(--ink-muted)]">
+            <RlsShieldIcon className="h-4 w-4 text-[var(--accent-emerald)]" />
             {messages.policyEditorTitle} ({policies.length})
           </h3>
 
@@ -261,9 +275,9 @@ export function RlsSandboxPanel({
               />
               <button
                 type="submit"
-                className="inline-flex shrink-0 items-center gap-1 border border-[var(--accent-emerald)] bg-[var(--accent-emerald)] px-2 py-1 font-mono text-[10.5px] font-medium text-white"
+                className="quarry-press inline-flex shrink-0 items-center gap-1 rounded border border-[var(--accent-emerald)] bg-[var(--accent-emerald)] ps-2 pe-2.5 py-1 font-mono text-[10.5px] font-medium text-white hover:opacity-90"
               >
-                <Plus className="h-3 w-3" />
+                <Plus className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                 {messages.addPolicy}
               </button>
             </div>
@@ -283,7 +297,7 @@ export function RlsSandboxPanel({
                 : 'text-[var(--ink-secondary)]'
             }`}
           >
-            <ShieldCheck className="h-3 w-3" />
+            <RlsShieldIcon className="h-3.5 w-3.5" />
             {formatMessage(messages.visibleTab, {
               count: inspection?.visibleRows ?? 0,
             })}

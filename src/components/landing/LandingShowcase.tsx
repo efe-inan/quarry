@@ -1,18 +1,20 @@
 'use client';
 
 import {
-  Activity,
   ArrowRight,
-  Cpu,
-  GitBranch,
   Languages,
   Layers,
   Moon,
-  ShieldCheck,
   Sun,
 } from 'lucide-react';
 import Link from 'next/link';
 import { QuarryLogo } from '@/components/brand/QuarryLogo';
+import {
+  CrdtSyncIcon,
+  ExplainTreeIcon,
+  RlsShieldIcon,
+  WasmEngineIcon,
+} from '@/components/icons/QuarryIcons';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 
 export function LandingShowcase() {
@@ -20,10 +22,10 @@ export function LandingShowcase() {
   const t = messages.landing;
 
   const pillars = [
-    { icon: Cpu, ...t.pillars.wasm },
-    { icon: GitBranch, ...t.pillars.crdt },
-    { icon: Activity, ...t.pillars.explain },
-    { icon: ShieldCheck, ...t.pillars.rls },
+    { icon: WasmEngineIcon, ...t.pillars.wasm },
+    { icon: CrdtSyncIcon, ...t.pillars.crdt },
+    { icon: ExplainTreeIcon, ...t.pillars.explain },
+    { icon: RlsShieldIcon, ...t.pillars.rls },
   ];
 
   const steps = [
@@ -66,9 +68,9 @@ export function LandingShowcase() {
               data-testid="landing-locale-toggle"
               onClick={toggleLocale}
               aria-label={messages.preferences.switchLocale}
-              className="inline-flex h-8 items-center gap-1.5 border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 font-mono text-[11px] font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-canvas)]"
+              className="quarry-press inline-flex h-8 items-center gap-1.5 rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] ps-2.5 pe-3 font-mono text-[11px] font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-canvas)]"
             >
-              <Languages className="h-3.5 w-3.5" />
+              <Languages className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               {messages.preferences.localeCode}
             </button>
             <button
@@ -80,13 +82,17 @@ export function LandingShowcase() {
                   ? messages.preferences.switchToDark
                   : messages.preferences.switchToLight
               }
-              className="inline-flex h-8 w-8 items-center justify-center border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] hover:bg-[var(--bg-canvas)]"
+              className="quarry-press inline-flex h-8 w-8 items-center justify-center rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] hover:bg-[var(--bg-canvas)]"
             >
-              {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+              {theme === 'light' ? (
+                <Moon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Sun className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              )}
             </button>
             <Link
               href="/studio"
-              className="hidden h-8 items-center gap-1.5 border border-[var(--border-strong)] bg-[var(--ink-primary)] px-3.5 font-mono text-[11px] font-medium text-[var(--bg-canvas)] hover:opacity-90 sm:inline-flex"
+              className="quarry-press hidden h-8 items-center gap-1.5 rounded border border-[var(--border-strong)] bg-[var(--ink-primary)] px-3.5 font-mono text-[11px] font-medium text-[var(--bg-canvas)] hover:opacity-90 sm:inline-flex"
             >
               {t.openStudio}
             </Link>
@@ -105,8 +111,8 @@ export function LandingShowcase() {
         >
           <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 lg:grid-cols-12 lg:items-center lg:py-24">
             <div className="lg:col-span-7">
-              <p className="inline-flex items-center gap-2 border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[11px] font-medium tracking-wider uppercase text-[var(--ink-secondary)]">
-                <Layers className="h-3.5 w-3.5 text-[var(--accent-cobalt)]" />
+              <p className="inline-flex items-center gap-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] ps-2.5 pe-3 py-1 font-mono text-[11px] font-medium text-[var(--ink-secondary)]">
+                <Layers className="h-3.5 w-3.5 text-[var(--accent-cobalt)]" strokeWidth={1.75} aria-hidden="true" />
                 {t.heroEyebrow}
               </p>
 
@@ -122,14 +128,14 @@ export function LandingShowcase() {
                 <Link
                   href="/studio"
                   data-testid="landing-open-studio"
-                  className="inline-flex items-center gap-2 border border-[var(--border-strong)] bg-[var(--ink-primary)] px-5 py-3 font-mono text-xs font-semibold text-[var(--bg-canvas)] transition-opacity hover:opacity-90"
+                  className="group quarry-press inline-flex items-center gap-2 rounded border border-[var(--border-strong)] bg-[var(--ink-primary)] ps-5 pe-4 py-3 font-mono text-xs font-semibold text-[var(--bg-canvas)] hover:opacity-90"
                 >
                   {t.openStudio}
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="quarry-cta-arrow h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 </Link>
                 <a
                   href="#architecture"
-                  className="inline-flex items-center gap-2 border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-3 font-mono text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
+                  className="quarry-press inline-flex items-center gap-2 rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-3 font-mono text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]"
                 >
                   {t.viewDocs}
                 </a>
@@ -142,51 +148,60 @@ export function LandingShowcase() {
 
             {/* Pure CSS/SVG Architectural Blueprint Plate (0 KB WASM) */}
             <div className="lg:col-span-5">
-              <div className="border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 shadow-sm">
-                <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-3 font-mono text-[10px] tracking-wider uppercase text-[var(--ink-muted)]">
+              <div className="quarry-shadow-lg rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
+                <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-3 font-mono text-[11px] text-[var(--ink-muted)]">
                   <span>{t.plateIndex}</span>
                   <span className="text-[var(--accent-emerald)]">{t.blueprint.badge}</span>
                 </div>
 
-                <p className="mt-3 font-mono text-[10px] tracking-wider uppercase text-[var(--ink-secondary)]">
+                <p className="mt-3 font-mono text-[11px] text-[var(--ink-secondary)]">
                   {t.blueprint.title}
                 </p>
 
-                <div className="mt-4 space-y-2.5">
-                  <div className="border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3">
+                <div className="mt-4 space-y-2">
+                  <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3">
                     <div className="flex items-center justify-between font-mono text-xs font-semibold text-[var(--ink-primary)]">
-                      <span>{t.blueprint.uiLayer}</span>
-                      <span className="text-[10px] text-[var(--accent-cobalt)]">60 fps</span>
+                      <span className="inline-flex items-center gap-2">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[var(--ink-primary)]" aria-hidden="true" />
+                        {t.blueprint.uiLayer}
+                      </span>
+                      <span className="text-[10.5px] tabular-nums text-[var(--accent-cobalt)]">60 fps</span>
                     </div>
-                    <p className="mt-1 font-mono text-[10.5px] text-[var(--ink-muted)]">
+                    <p className="mt-1 font-mono text-[11px] text-[var(--ink-muted)]">
                       {t.blueprint.uiDesc}
                     </p>
                   </div>
 
                   <div className="flex justify-center">
-                    <div className="h-4 w-px bg-[var(--border-strong)]" />
+                    <div className="h-3 w-px bg-[var(--border-strong)]" />
                   </div>
 
-                  <div className="border border-[var(--accent-cobalt)]/50 bg-[var(--accent-cobalt)]/8 p-3">
+                  <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3">
                     <div className="flex items-center justify-between font-mono text-xs font-semibold text-[var(--ink-primary)]">
-                      <span>{t.blueprint.crdtLayer}</span>
-                      <span className="text-[10px] text-[var(--accent-cobalt)]">Y.Doc</span>
+                      <span className="inline-flex items-center gap-2">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-cobalt)]" aria-hidden="true" />
+                        {t.blueprint.crdtLayer}
+                      </span>
+                      <span className="text-[10.5px] text-[var(--accent-cobalt)]">Y.Doc</span>
                     </div>
-                    <p className="mt-1 font-mono text-[10.5px] text-[var(--ink-secondary)]">
+                    <p className="mt-1 font-mono text-[11px] text-[var(--ink-secondary)]">
                       {t.blueprint.crdtDesc}
                     </p>
                   </div>
 
                   <div className="flex justify-center">
-                    <div className="h-4 w-px bg-[var(--border-strong)]" />
+                    <div className="h-3 w-px bg-[var(--border-strong)]" />
                   </div>
 
-                  <div className="border border-[var(--accent-emerald)]/50 bg-[var(--accent-emerald)]/8 p-3">
+                  <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3">
                     <div className="flex items-center justify-between font-mono text-xs font-semibold text-[var(--ink-primary)]">
-                      <span>{t.blueprint.workerLayer}</span>
-                      <span className="text-[10px] text-[var(--accent-emerald)]">WASM</span>
+                      <span className="inline-flex items-center gap-2">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-emerald)]" aria-hidden="true" />
+                        {t.blueprint.workerLayer}
+                      </span>
+                      <span className="text-[10.5px] text-[var(--accent-emerald)]">WASM</span>
                     </div>
-                    <p className="mt-1 font-mono text-[10.5px] text-[var(--ink-secondary)]">
+                    <p className="mt-1 font-mono text-[11px] text-[var(--ink-secondary)]">
                       {t.blueprint.workerDesc}
                     </p>
                   </div>
@@ -229,13 +244,13 @@ export function LandingShowcase() {
               return (
                 <article
                   key={pillar.tag}
-                  className="border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6"
+                  className="quarry-shadow-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10.5px] font-semibold tracking-wider text-[var(--ink-muted)]">
+                    <span className="font-mono text-[11px] font-medium tabular-nums text-[var(--ink-muted)]">
                       {pillar.tag}
                     </span>
-                    <Icon className="h-4 w-4 text-[var(--accent-cobalt)]" />
+                    <Icon className="h-5 w-5 text-[var(--accent-cobalt)]" />
                   </div>
                   <h3 className="mt-3 text-lg font-semibold tracking-tight text-[var(--ink-primary)]">
                     {pillar.title}
@@ -263,9 +278,9 @@ export function LandingShowcase() {
               {steps.map((step) => (
                 <div
                   key={step.num}
-                  className="border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-5"
+                  className="quarry-shadow-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-5"
                 >
-                  <span className="font-mono text-xs font-semibold text-[var(--accent-cobalt)]">
+                  <span className="font-mono text-xs font-semibold tabular-nums text-[var(--accent-cobalt)]">
                     {step.num}
                   </span>
                   <h3 className="mt-2 font-mono text-sm font-semibold text-[var(--ink-primary)]">
@@ -290,7 +305,7 @@ export function LandingShowcase() {
             {workflows.map((wf) => (
               <div
                 key={wf.title}
-                className="border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5"
+                className="quarry-shadow-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
               >
                 <h3 className="font-mono text-sm font-semibold text-[var(--ink-primary)]">
                   {wf.title}
@@ -303,7 +318,7 @@ export function LandingShowcase() {
           </div>
 
           {/* Closing CTA */}
-          <div className="mt-12 flex flex-col items-start justify-between gap-6 border border-[var(--border-strong)] bg-[var(--bg-surface)] p-8 sm:flex-row sm:items-center">
+          <div className="quarry-shadow-md mt-12 flex flex-col items-start justify-between gap-6 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 sm:flex-row sm:items-center">
             <div>
               <h2 className="text-xl font-semibold tracking-tight text-[var(--ink-primary)]">
                 {t.ctaTitle}
@@ -312,10 +327,10 @@ export function LandingShowcase() {
             </div>
             <Link
               href="/studio"
-              className="inline-flex shrink-0 items-center gap-2 border border-[var(--border-strong)] bg-[var(--ink-primary)] px-5 py-3 font-mono text-xs font-semibold text-[var(--bg-canvas)] hover:opacity-90"
+              className="group quarry-press inline-flex shrink-0 items-center gap-2 rounded border border-[var(--border-strong)] bg-[var(--ink-primary)] ps-5 pe-4 py-3 font-mono text-xs font-semibold text-[var(--bg-canvas)] hover:opacity-90"
             >
               {t.openStudio}
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="quarry-cta-arrow h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </Link>
           </div>
         </section>

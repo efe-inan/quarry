@@ -51,7 +51,15 @@ export function PreferencesProvider({
     setThemeState(next);
     writeClientCookie(THEME_COOKIE, next);
     if (typeof document !== 'undefined') {
-      document.documentElement.setAttribute('data-theme', next);
+      const root = document.documentElement;
+      root.classList.add('theme-switching');
+      void root.offsetHeight;
+      root.setAttribute('data-theme', next);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          root.classList.remove('theme-switching');
+        });
+      });
     }
   }, []);
 

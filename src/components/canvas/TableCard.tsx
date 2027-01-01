@@ -83,7 +83,7 @@ export const TableCard = memo(function TableCard({
         data-table-id={table.id}
         data-testid={`table-card-${table.name}`}
         onPointerDown={(e) => onPointerDown(e, table.id)}
-        className="absolute flex cursor-grab flex-col justify-between border bg-[var(--bg-elevated)] px-3.5 py-2.5 select-none active:cursor-grabbing"
+        className="absolute flex cursor-grab flex-col justify-between overflow-hidden rounded-md border bg-[var(--bg-elevated)] px-3.5 py-2.5 select-none active:cursor-grabbing"
         style={{
           width: TABLE_WIDTH,
           height: 72,
@@ -131,7 +131,7 @@ export const TableCard = memo(function TableCard({
       data-table-id={table.id}
       data-testid={`table-card-${table.name}`}
       onPointerDown={(e) => onPointerDown(e, table.id)}
-      className="absolute cursor-grab border bg-[var(--bg-elevated)] select-none active:cursor-grabbing"
+      className="absolute cursor-grab overflow-hidden rounded-md border bg-[var(--bg-elevated)] select-none active:cursor-grabbing"
       style={{
         width: TABLE_WIDTH,
         left: table.x,
@@ -170,7 +170,7 @@ export const TableCard = memo(function TableCard({
         </div>
         {table.rlsEnabled && (
           <span
-            className="inline-flex shrink-0 items-center gap-1 border border-[var(--accent-emerald)]/35 bg-[var(--accent-emerald)]/10 px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-[var(--accent-emerald)]"
+            className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--accent-emerald)]/35 bg-[var(--accent-emerald)]/10 px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-[var(--accent-emerald)]"
             title={rlsOnLabel}
           >
             <ShieldCheck className="h-2.5 w-2.5" />
@@ -207,22 +207,22 @@ export const TableCard = memo(function TableCard({
                   {col.name}
                 </span>
                 {col.isPrimaryKey && (
-                  <span className="border border-amber-600/35 bg-amber-500/10 px-1 font-mono text-[9px] font-semibold text-amber-700 dark:text-amber-400">
+                  <span className="rounded-[2px] border border-amber-600/35 bg-amber-500/10 px-1 font-mono text-[9px] font-semibold text-amber-700 dark:text-amber-400">
                     PK
                   </span>
                 )}
                 {isFk && (
-                  <span className="border border-[var(--accent-cobalt)]/35 bg-[var(--accent-cobalt)]/10 px-1 font-mono text-[9px] font-semibold text-[var(--accent-cobalt)]">
+                  <span className="rounded-[2px] border border-[var(--accent-cobalt)]/35 bg-[var(--accent-cobalt)]/10 px-1 font-mono text-[9px] font-semibold text-[var(--accent-cobalt)]">
                     FK
                   </span>
                 )}
                 {col.isUnique && !col.isPrimaryKey && (
-                  <span className="border border-[var(--border-strong)] px-1 font-mono text-[9px] font-medium text-[var(--ink-secondary)]">
+                  <span className="rounded-[2px] border border-[var(--border-strong)] px-1 font-mono text-[9px] font-medium text-[var(--ink-secondary)]">
                     UQ
                   </span>
                 )}
                 {isIdx && (
-                  <span className="border border-[var(--accent-emerald)]/35 bg-[var(--accent-emerald)]/10 px-1 font-mono text-[9px] font-semibold text-[var(--accent-emerald)]">
+                  <span className="rounded-[2px] border border-[var(--accent-emerald)]/35 bg-[var(--accent-emerald)]/10 px-1 font-mono text-[9px] font-semibold text-[var(--accent-emerald)]">
                     IDX
                   </span>
                 )}

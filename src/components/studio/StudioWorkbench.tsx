@@ -1,7 +1,7 @@
 'use client';
 
+import NumberFlow, { NumberFlowGroup } from '@number-flow/react';
 import {
-  Activity,
   ChevronDown,
   ChevronUp,
   Command,
@@ -28,6 +28,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { QuarryLogo } from '@/components/brand/QuarryLogo';
 import { SpatialCanvas } from '@/components/canvas/SpatialCanvas';
+import { ExplainTreeIcon, RlsShieldIcon } from '@/components/icons/QuarryIcons';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { formatMessage } from '@/i18n';
 import { HYDRATE_ORIGIN, QuarryCrdtDoc } from '@/lib/crdt/doc';
@@ -118,8 +119,17 @@ function structuralSignature(state: StudioDocumentState): string {
   });
 }
 
+function splitTemplate(template: string, token: string): [string, string] {
+  const idx = template.indexOf(token);
+  if (idx === -1) return ['', ''];
+  return [template.slice(0, idx), template.slice(idx + token.length)];
+}
+
 export function StudioWorkbench() {
-  const { theme, messages, toggleLocale, toggleTheme } = usePreferences();
+  const { locale, theme, messages, toggleLocale, toggleTheme } = usePreferences();
+  const numberLocale = locale === 'tr' ? 'tr-TR' : 'en-US';
+  const [tableCountPrefix, tableCountSuffix] = splitTemplate(messages.canvas.tableCount, '{count}');
+  const [totalRowsPrefix, totalRowsSuffix] = splitTemplate(messages.canvas.totalRows, '{count}');
 
   const crdtRef = useRef<QuarryCrdtDoc | null>(null);
   const syncRef = useRef<RoomSyncManager | null>(null);
@@ -782,9 +792,9 @@ export function StudioWorkbench() {
           <button
             type="button"
             onClick={handleAddTable}
-            className="inline-flex items-center gap-1 border border-[var(--border-strong)] bg-[var(--ink-primary)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--bg-canvas)] hover:opacity-90"
+            className="quarry-press inline-flex items-center gap-1 rounded border border-[var(--border-strong)] bg-[var(--ink-primary)] ps-2 pe-2.5 py-1 font-mono text-[11px] font-medium text-[var(--bg-canvas)] hover:opacity-90"
           >
-            <Plus className="h-3 w-3" />
+            <Plus className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
             <span className="hidden sm:inline">{messages.toolbar.addTable}</span>
           </button>
 
@@ -821,8 +831,8 @@ export function StudioWorkbench() {
           </div>
 
           {/* RLS Persona Switcher */}
-          <div className="hidden items-center gap-1 border border-[var(--accent-emerald)]/45 bg-[var(--accent-emerald)]/8 px-2 py-0.5 md:flex">
-            <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-emerald)]" />
+          <div className="hidden items-center gap-1 rounded border border-[var(--accent-emerald)]/45 bg-[var(--accent-emerald)]/8 px-2 py-0.5 md:flex">
+            <RlsShieldIcon className="h-4 w-4 text-[var(--accent-emerald)]" />
             <select
               data-testid="rls-persona-select"
               aria-label={messages.workbench.personaLabel}
@@ -893,10 +903,10 @@ export function StudioWorkbench() {
             onClick={() => setPaletteOpen(true)}
             data-testid="open-palette-btn"
             aria-label={messages.palette.placeholder}
-            className="hidden h-7 items-center gap-1 border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 font-mono text-[10.5px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] md:inline-flex"
+            className="quarry-press hidden h-7 items-center gap-1 rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 font-mono text-[10.5px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] md:inline-flex"
           >
-            <Command className="h-3 w-3" />
-            <span>K</span>
+            <Command className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+            <kbd className="quarry-kbd rounded-[2px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1 text-[9.5px]">K</kbd>
           </button>
 
           <button
@@ -989,10 +999,10 @@ export function StudioWorkbench() {
             )}
           </div>
           {!bootError && (
-            <div className="mt-1.5 h-1 w-full bg-[var(--border-hairline)]">
+            <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[var(--border-hairline)]">
               <div
-                className="h-full bg-[var(--accent-cobalt)] transition-all duration-200"
-                style={{ width: `${bootState.percent}%` }}
+                className="h-full w-full origin-left bg-[var(--accent-cobalt)] transition-transform duration-200 ease-out"
+                style={{ transform: `scaleX(${bootState.percent / 100})` }}
               />
             </div>
           )}
@@ -1103,7 +1113,7 @@ export function StudioWorkbench() {
 
         {/* Right Schema Inspector Drawer */}
         {selectedTable && docState && (
-          <div className="absolute inset-y-0 right-0 z-30 w-full md:static md:w-auto">
+          <div className="quarry-drawer-enter absolute inset-y-0 right-0 z-30 w-full md:static md:w-auto">
             <SchemaInspectorDrawer
               key={selectedTable.id}
               table={selectedTable}
@@ -1170,10 +1180,10 @@ export function StudioWorkbench() {
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
-              <Activity className="h-3.5 w-3.5" />
+              <ExplainTreeIcon className="h-4 w-4" />
               {messages.workbench.tabs.explain}
               {adviceList.length > 0 && (
-                <span className="bg-[var(--accent-terracotta)]/15 px-1.5 text-[9.5px] font-semibold tabular-nums text-[var(--accent-terracotta)]">
+                <span className="rounded-[2px] bg-[var(--accent-terracotta)]/15 px-1.5 text-[9.5px] font-semibold tabular-nums text-[var(--accent-terracotta)]">
                   {adviceList.length}
                 </span>
               )}
@@ -1191,7 +1201,7 @@ export function StudioWorkbench() {
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
-              <ShieldCheck className="h-3.5 w-3.5" />
+              <RlsShieldIcon className="h-4 w-4" />
               {messages.workbench.tabs.rls}
             </button>
           </div>
@@ -1229,6 +1239,7 @@ export function StudioWorkbench() {
                 baselinePlan={baselinePlan}
                 adviceList={adviceList}
                 applyingIndexId={applyingIndexId}
+                locale={locale}
                 explainMessages={messages.explain}
                 benchmarkMessages={messages.benchmark}
                 onHoverTable={setFocusedTableName}
@@ -1248,6 +1259,7 @@ export function StudioWorkbench() {
                     ? docState.policies.filter((p) => p.tableId === activeRlsTableObj.id)
                     : []
                 }
+                locale={locale}
                 messages={messages.rlsSandbox}
                 personaLabels={messages.rls.personas}
                 onChangeTable={handleRlsTableChange}
@@ -1267,20 +1279,28 @@ export function StudioWorkbench() {
       {/* Bottom Status Bar */}
       <footer className="flex h-7 shrink-0 items-center justify-between gap-3 border-t border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 font-mono text-[10.5px] tabular-nums text-[var(--ink-secondary)]">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="inline-flex items-center gap-1.5">
-            <Database className="h-3 w-3 text-[var(--accent-emerald)]" />
-            <span>
-              {formatMessage(messages.canvas.tableCount, {
-                count: docState?.tables.length ?? 0,
-              })}
+          <NumberFlowGroup>
+            <span className="inline-flex items-center gap-1.5">
+              <Database className="h-3 w-3 text-[var(--accent-emerald)]" />
+              <span>
+                <NumberFlow
+                  value={docState?.tables.length ?? 0}
+                  locales={numberLocale}
+                  prefix={tableCountPrefix}
+                  suffix={tableCountSuffix}
+                />
+              </span>
+              <span className="text-[var(--border-strong)]">·</span>
+              <span>
+                <NumberFlow
+                  value={totalRows}
+                  locales={numberLocale}
+                  prefix={totalRowsPrefix}
+                  suffix={totalRowsSuffix}
+                />
+              </span>
             </span>
-            <span className="text-[var(--border-strong)]">·</span>
-            <span>
-              {formatMessage(messages.canvas.totalRows, {
-                count: totalRows.toLocaleString(),
-              })}
-            </span>
-          </span>
+          </NumberFlowGroup>
           <span className="hidden text-[var(--border-strong)] sm:inline">|</span>
           <span className="hidden truncate sm:inline">
             {messages.toolbar.roomLabel}:{' '}

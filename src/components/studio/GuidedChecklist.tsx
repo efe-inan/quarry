@@ -43,7 +43,7 @@ export function GuidedChecklist({
   return (
     <aside
       data-testid="guided-checklist"
-      className="pointer-events-auto absolute top-3 right-3 z-20 hidden w-72 border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 shadow-lg backdrop-blur-xs sm:block"
+      className="quarry-shadow-md pointer-events-auto absolute top-3 right-3 z-20 hidden w-72 overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-xs sm:block"
     >
       <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-3 py-2">
         <div className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold text-[var(--ink-primary)]">
@@ -94,8 +94,8 @@ export function GuidedChecklist({
 
       <div className="h-1 w-full bg-[var(--border-hairline)]">
         <div
-          className="h-full bg-[var(--accent-emerald)] transition-all duration-300"
-          style={{ width: `${(doneCount / 4) * 100}%` }}
+          className="h-full origin-left bg-[var(--accent-emerald)] transition-transform duration-300 ease-out"
+          style={{ transform: `scaleX(${doneCount / 4})` }}
         />
       </div>
     </aside>
