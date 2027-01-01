@@ -310,7 +310,7 @@ export const enMessages = {
     },
   },
   landing: {
-    plateIndex: 'PLATE 02 / EFEINAN.DEV',
+    plateIndex: 'Quarry · Client topology',
     navArchitecture: 'Architecture',
     navWalkthrough: '60s Walkthrough',
     navWorkflows: 'Workflows',
@@ -332,7 +332,7 @@ export const enMessages = {
       fpsLabel: 'Ref-driven spatial canvas',
     },
     blueprint: {
-      title: 'SYSTEM TOPOLOGY — LIVE CLIENT WORKBENCH',
+      title: 'System topology — live client workbench',
       uiLayer: 'Main UI Thread',
       uiDesc: 'Custom Spatial Canvas · EXPLAIN Tree · RLS Inspector',
       crdtLayer: 'Yjs CRDT + IndexedDB',
@@ -392,7 +392,7 @@ export const enMessages = {
     },
     ctaTitle: 'Inspect the live database workbench now.',
     ctaBody: 'No login wall. Seeded multi-tenant billing and e-commerce datasets boot locally in your browser.',
-    footerNote: 'Quarry · #02 flagship portfolio project for efeinan.dev, complementing Rota (multi-tenant SaaS & PostgreSQL 17 RLS).',
+    footerNote: 'Quarry · Browser-native PostgreSQL workbench',
   },
 } as const;
 
