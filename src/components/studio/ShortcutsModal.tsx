@@ -31,7 +31,7 @@ export function ShortcutsModal({ messages, onClose }: ShortcutsModalProps) {
       aria-modal="true"
     >
       <div
-        className="w-full max-w-md border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl"
+        className="quarry-shadow-lg quarry-modal-enter w-full max-w-md overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
@@ -53,7 +53,7 @@ export function ShortcutsModal({ messages, onClose }: ShortcutsModalProps) {
           {rows.map((row) => (
             <div key={row.keys} className="flex items-center justify-between gap-4 py-2">
               <span className="text-[var(--ink-secondary)]">{row.label}</span>
-              <kbd className="shrink-0 border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] font-medium text-[var(--ink-primary)]">
+              <kbd className="quarry-kbd shrink-0 rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] font-medium text-[var(--ink-primary)]">
                 {row.keys}
               </kbd>
             </div>

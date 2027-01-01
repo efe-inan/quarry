@@ -116,34 +116,34 @@ export function ExplainPanel({
             <button
               type="button"
               onClick={onPinBaseline}
-              className="inline-flex items-center gap-1 border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+              className="quarry-press inline-flex items-center gap-1 rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             >
-              <Pin className="h-2.5 w-2.5" />
+              <Pin className="h-2.5 w-2.5" strokeWidth={1.75} aria-hidden="true" />
               {benchmarkMessages.pinBaseline}
             </button>
-            <div className="flex border border-[var(--border-strong)]">
+            <div className="flex overflow-hidden rounded border border-[var(--border-strong)]">
               <button
                 type="button"
                 onClick={() => setView('tree')}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] ${
+                className={`quarry-press inline-flex items-center gap-1 px-2 py-0.5 text-[10px] ${
                   view === 'tree'
                     ? 'bg-[var(--ink-primary)] text-[var(--bg-canvas)]'
                     : 'text-[var(--ink-secondary)]'
                 }`}
               >
-                <GitBranch className="h-2.5 w-2.5" />
+                <GitBranch className="h-2.5 w-2.5" strokeWidth={1.75} aria-hidden="true" />
                 {explainMessages.treeView}
               </button>
               <button
                 type="button"
                 onClick={() => setView('flame')}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] ${
+                className={`quarry-press inline-flex items-center gap-1 px-2 py-0.5 text-[10px] ${
                   view === 'flame'
                     ? 'bg-[var(--ink-primary)] text-[var(--bg-canvas)]'
                     : 'text-[var(--ink-secondary)]'
                 }`}
               >
-                <Flame className="h-2.5 w-2.5" />
+                <Flame className="h-2.5 w-2.5" strokeWidth={1.75} aria-hidden="true" />
                 {explainMessages.flameView}
               </button>
             </div>
@@ -247,11 +247,11 @@ export function ExplainPanel({
                         {node.inclusiveTimeMs.toFixed(2)} ms ({(node.costShare * 100).toFixed(0)}% self)
                       </span>
                     </div>
-                    <div className="h-4 w-full bg-[var(--border-hairline)]/45">
+                    <div className="h-4 w-full overflow-hidden rounded-[2px] bg-[var(--border-hairline)]/45">
                       <div
-                        className="h-full transition-all duration-150"
+                        className="h-full w-full origin-left transition-transform duration-150 ease-out"
                         style={{
-                          width: `${widthPct}%`,
+                          transform: `scaleX(${widthPct / 100})`,
                           backgroundColor: TIER_BG[node.heatTier],
                         }}
                       />
@@ -269,10 +269,10 @@ export function ExplainPanel({
         {diff && baselinePlan && (
           <div
             data-testid="benchmark-diff-card"
-            className="border border-[var(--accent-emerald)]/50 bg-[var(--accent-emerald)]/8 p-3 font-mono text-[11px]"
+            className="quarry-shadow-sm rounded-md border border-[var(--accent-emerald)]/45 bg-[var(--accent-emerald)]/8 p-3 font-mono text-[11px]"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold tracking-wider uppercase text-[var(--accent-emerald)]">
+              <span className="text-[10.5px] font-semibold text-[var(--accent-emerald)]">
                 {benchmarkMessages.title}
               </span>
               <button
@@ -288,7 +288,7 @@ export function ExplainPanel({
             <NumberFlowGroup>
               <div className="mt-2 flex items-center justify-between tabular-nums">
                 <div>
-                  <p className="text-[9.5px] uppercase text-[var(--ink-muted)]">
+                  <p className="text-[10px] text-[var(--ink-muted)]">
                     {benchmarkMessages.baselineA}
                   </p>
                   <p className="text-sm font-semibold text-[var(--ink-primary)]">
@@ -302,7 +302,7 @@ export function ExplainPanel({
                 </div>
                 <ArrowRight className="h-4 w-4 text-[var(--accent-emerald)]" />
                 <div>
-                  <p className="text-[9.5px] uppercase text-[var(--ink-muted)]">
+                  <p className="text-[10px] text-[var(--ink-muted)]">
                     {benchmarkMessages.runB}
                   </p>
                   <p className="text-sm font-semibold text-[var(--accent-emerald)]">
@@ -364,9 +364,9 @@ export function ExplainPanel({
           </div>
         )}
 
-        <div className="border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3">
-          <h3 className="flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-wider uppercase text-[var(--ink-muted)]">
-            <Zap className="h-3 w-3 text-[var(--accent-terracotta)]" />
+        <div className="quarry-shadow-sm rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3">
+          <h3 className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold text-[var(--ink-muted)]">
+            <Zap className="h-3 w-3 text-[var(--accent-terracotta)]" strokeWidth={1.75} aria-hidden="true" />
             {explainMessages.advisorTitle} ({adviceList.length})
           </h3>
 
@@ -414,7 +414,7 @@ export function ExplainPanel({
                         data-testid={`apply-index-${adv.id}`}
                         disabled={applyingIndexId !== null}
                         onClick={() => onApplySuggestedIndex(adv)}
-                        className="w-full border border-[var(--accent-emerald)] bg-[var(--accent-emerald)] px-2.5 py-1.5 text-[10.5px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                        className="quarry-press w-full rounded border border-[var(--accent-emerald)] bg-[var(--accent-emerald)] px-2.5 py-1.5 text-[10.5px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
                       >
                         {applyingIndexId === adv.id
                           ? explainMessages.applyingIndex

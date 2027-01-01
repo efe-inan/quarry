@@ -150,7 +150,7 @@ export function SchemaToolsModal({
       aria-modal="true"
       aria-label={messages.tools.modalTitle}
     >
-      <div className="flex h-[82vh] max-h-[680px] w-full max-w-4xl flex-col border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl">
+      <div className="quarry-shadow-lg quarry-modal-enter flex h-[82vh] max-h-[680px] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
           <div className="flex items-center gap-3">
@@ -163,9 +163,9 @@ export function SchemaToolsModal({
             type="button"
             onClick={onClose}
             aria-label={messages.tools.close}
-            className="flex h-7 w-7 items-center justify-center border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-elevated)]"
+            className="quarry-press flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-elevated)]"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
 
@@ -262,7 +262,7 @@ export function SchemaToolsModal({
                   data-testid="import-ddl-submit"
                   disabled={importing || parsedPreview.tables.length === 0}
                   onClick={() => void handleImportSubmit()}
-                  className="inline-flex items-center gap-1.5 border border-[var(--accent-cobalt)] bg-[var(--accent-cobalt)] px-3.5 py-1.5 font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                  className="quarry-press inline-flex items-center gap-1.5 rounded border border-[var(--accent-cobalt)] bg-[var(--accent-cobalt)] ps-3 pe-3.5 py-1.5 font-semibold text-white hover:opacity-90 disabled:opacity-50"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   {importing ? messages.importDdl.importing : messages.importDdl.submit}

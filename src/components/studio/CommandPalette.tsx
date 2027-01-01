@@ -85,7 +85,7 @@ export function CommandPalette({
       aria-modal="true"
     >
       <div
-        className="w-full max-w-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl"
+        className="quarry-shadow-lg w-full max-w-lg overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
@@ -102,7 +102,7 @@ export function CommandPalette({
             placeholder={messages.placeholder}
             className="w-full bg-transparent font-mono text-xs text-[var(--ink-primary)] focus:outline-none"
           />
-          <kbd className="border border-[var(--border-strong)] px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--ink-muted)]">
+          <kbd className="quarry-kbd rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--ink-muted)]">
             ESC
           </kbd>
         </div>
@@ -137,7 +137,7 @@ export function CommandPalette({
                   <span className="truncate">{item.label}</span>
                 </span>
                 {item.shortcut && (
-                  <kbd className="border border-[var(--border-hairline)] px-1.5 py-0.5 text-[9.5px] text-[var(--ink-muted)]">
+                  <kbd className="quarry-kbd rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[9.5px] text-[var(--ink-muted)]">
                     {item.shortcut}
                   </kbd>
                 )}

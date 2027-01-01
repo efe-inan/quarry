@@ -1,0 +1,19 @@
+product: Browser-native PostgreSQL WASM, CRDT multiplayer schema canvas, EXPLAIN analyzer, and RLS workbench
+personality: [precise, architectural, technical]
+sizes: [16, 20]
+dir: src/components/icons
+avoid: [letters or numbers inside icons, decorative sparkles or gradients]
+
+dna:
+  style: outline
+  stroke: 1.75
+  grid: 24
+  padding: 1
+  keylines: { circle: 20, square: 18, portrait: [16, 20], landscape: [20, 16] }
+  corners: { family: circular, radius: { large: 1.5, small: 1 }, largeThreshold: 8 }
+  caps: square
+  joins: miter
+  angles: [0, 45, 90]
+  detail: low
+  minGap: 2
+  badge: { position: bottom-right, size: 8, gap: 2 }
