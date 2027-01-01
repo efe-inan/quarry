@@ -337,8 +337,26 @@ export function LandingShowcase() {
       </main>
 
       <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] py-8">
-        <div className="mx-auto max-w-6xl px-5 font-mono text-xs text-[var(--ink-muted)]">
-          {t.footerNote}
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-3 px-5 font-mono text-xs text-[var(--ink-muted)] sm:flex-row sm:items-center">
+          <span>{t.footerNote}</span>
+          <div className="flex items-center gap-4">
+            <a
+              href="https://efeinan.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-colors hover:text-[var(--ink-primary)]"
+            >
+              efeinan.dev
+            </a>
+            <a
+              href="https://github.com/efe-inan/quarry"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-colors hover:text-[var(--ink-primary)]"
+            >
+              GitHub
+            </a>
+          </div>
         </div>
       </footer>
     </div>

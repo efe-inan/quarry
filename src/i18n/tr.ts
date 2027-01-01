@@ -313,7 +313,7 @@ export const trMessages = {
     },
   },
   landing: {
-    plateIndex: 'PLAKA 02 / EFEINAN.DEV',
+    plateIndex: 'Quarry · İstemci topolojisi',
     navArchitecture: 'Mimari',
     navWalkthrough: '60sn Tur',
     navWorkflows: 'İş Akışları',
@@ -335,7 +335,7 @@ export const trMessages = {
       fpsLabel: 'Ref tabanlı uzamsal tuval',
     },
     blueprint: {
-      title: 'SİSTEM TOPOLOJİSİ — CANLI İSTEMCİ ÇALIŞMA ALANI',
+      title: 'Sistem topolojisi — canlı istemci çalışma alanı',
       uiLayer: 'Ana UI İş Parçacığı',
       uiDesc: 'Özel Uzamsal Tuval · EXPLAIN Ağacı · RLS Denetleyici',
       crdtLayer: 'Yjs CRDT + IndexedDB',
@@ -395,6 +395,6 @@ export const trMessages = {
     },
     ctaTitle: 'Canlı veritabanı çalışma alanını şimdi inceleyin.',
     ctaBody: 'Giriş duvarı yok. Çok kiracılı faturalama ve e-ticaret veri setleri tarayıcınızda anında açılır.',
-    footerNote: 'Quarry · Rota’yı (çok kiracılı SaaS ve PostgreSQL 17 RLS) tamamlayan efeinan.dev #02 amiral gemisi portföy projesi.',
+    footerNote: 'Quarry · Tarayıcı yerel PostgreSQL çalışma alanı',
   },
 } as const satisfies Messages;
