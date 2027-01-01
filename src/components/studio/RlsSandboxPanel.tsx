@@ -1,8 +1,9 @@
 'use client';
 
+import NumberFlow, { NumberFlowGroup } from '@number-flow/react';
 import { Plus, ShieldCheck, ShieldOff, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { formatMessage, type Messages } from '@/i18n';
+import { formatMessage, type Locale, type Messages } from '@/i18n';
 import type { StudioPolicy, StudioTable } from '@/lib/crdt/types';
 import { RLS_PERSONA_LIST } from '@/lib/pg/personas';
 import type { RlsInspectPayload, RlsPersonaId } from '@/lib/pg/types';
@@ -13,6 +14,7 @@ interface RlsSandboxPanelProps {
   activePersona: RlsPersonaId;
   inspection: RlsInspectPayload | null;
   policies: StudioPolicy[];
+  locale: Locale;
   messages: Messages['rlsSandbox'];
   personaLabels: Messages['rls']['personas'];
   onChangeTable: (table: string) => void;
@@ -34,6 +36,7 @@ export function RlsSandboxPanel({
   activePersona,
   inspection,
   policies,
+  locale,
   messages,
   personaLabels,
   onChangeTable,
@@ -42,6 +45,7 @@ export function RlsSandboxPanel({
   onTogglePolicy,
   onDeletePolicy,
 }: RlsSandboxPanelProps) {
+  const numberLocale = locale === 'tr' ? 'tr-TR' : 'en-US';
   const [sampleTab, setSampleTab] = useState<'visible' | 'blocked'>('visible');
   const [polName, setPolName] = useState('');
   const [polCmd, setPolCmd] = useState<StudioPolicy['command']>('SELECT');
@@ -126,35 +130,44 @@ export function RlsSandboxPanel({
 
         {/* Summary Counters */}
         {inspection && (
-          <div className="grid grid-cols-3 divide-x divide-[var(--border-hairline)] border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono tabular-nums">
-            <div className="p-2">
-              <p className="text-[9.5px] uppercase text-[var(--ink-muted)]">
-                {messages.totalRows}
-              </p>
-              <p className="text-sm font-semibold text-[var(--ink-primary)]">
-                {inspection.totalRows.toLocaleString()}
-              </p>
+          <NumberFlowGroup>
+            <div className="grid grid-cols-3 divide-x divide-[var(--border-hairline)] border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono tabular-nums">
+              <div className="p-2">
+                <p className="text-[9.5px] uppercase text-[var(--ink-muted)]">
+                  {messages.totalRows}
+                </p>
+                <p
+                  data-value={inspection.totalRows}
+                  className="text-sm font-semibold text-[var(--ink-primary)]"
+                >
+                  <NumberFlow value={inspection.totalRows} locales={numberLocale} />
+                </p>
+              </div>
+              <div className="p-2">
+                <p className="text-[9.5px] uppercase text-[var(--accent-emerald)]">
+                  {messages.visibleRows}
+                </p>
+                <p
+                  data-testid="rls-visible-count"
+                  data-value={inspection.visibleRows}
+                  className="text-sm font-semibold text-[var(--accent-emerald)]"
+                >
+                  <NumberFlow value={inspection.visibleRows} locales={numberLocale} />
+                </p>
+              </div>
+              <div className="p-2">
+                <p className="text-[9.5px] uppercase text-[var(--accent-terracotta)]">
+                  {messages.blockedRows}
+                </p>
+                <p
+                  data-value={inspection.blockedRows}
+                  className="text-sm font-semibold text-[var(--accent-terracotta)]"
+                >
+                  <NumberFlow value={inspection.blockedRows} locales={numberLocale} />
+                </p>
+              </div>
             </div>
-            <div className="p-2">
-              <p className="text-[9.5px] uppercase text-[var(--accent-emerald)]">
-                {messages.visibleRows}
-              </p>
-              <p
-                data-testid="rls-visible-count"
-                className="text-sm font-semibold text-[var(--accent-emerald)]"
-              >
-                {inspection.visibleRows.toLocaleString()}
-              </p>
-            </div>
-            <div className="p-2">
-              <p className="text-[9.5px] uppercase text-[var(--accent-terracotta)]">
-                {messages.blockedRows}
-              </p>
-              <p className="text-sm font-semibold text-[var(--accent-terracotta)]">
-                {inspection.blockedRows.toLocaleString()}
-              </p>
-            </div>
-          </div>
+          </NumberFlowGroup>
         )}
 
         {/* Rolled-back TX preview */}

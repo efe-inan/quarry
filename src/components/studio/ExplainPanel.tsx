@@ -1,5 +1,6 @@
 'use client';
 
+import NumberFlow, { NumberFlowGroup } from '@number-flow/react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -10,7 +11,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useState } from 'react';
-import { formatMessage, type Messages } from '@/i18n';
+import { formatMessage, type Locale, type Messages } from '@/i18n';
 import type { BottleneckAdvice } from '@/lib/explain/advisor';
 import { compareBenchmarks } from '@/lib/explain/benchmark';
 import type { HeatTier, ParsedExplainPlan } from '@/lib/explain/parser';
@@ -20,12 +21,19 @@ interface ExplainPanelProps {
   baselinePlan: ParsedExplainPlan | null;
   adviceList: BottleneckAdvice[];
   applyingIndexId: string | null;
+  locale: Locale;
   explainMessages: Messages['explain'];
   benchmarkMessages: Messages['benchmark'];
   onHoverTable: (tableName: string | null) => void;
   onPinBaseline: () => void;
   onClearBaseline: () => void;
   onApplySuggestedIndex: (advice: BottleneckAdvice) => void;
+}
+
+function splitTemplate(template: string, token: string): [string, string] {
+  const idx = template.indexOf(token);
+  if (idx === -1) return ['', ''];
+  return [template.slice(0, idx), template.slice(idx + token.length)];
 }
 
 const TIER_BG: Record<HeatTier, string> = {
@@ -40,6 +48,7 @@ export function ExplainPanel({
   baselinePlan,
   adviceList,
   applyingIndexId,
+  locale,
   explainMessages,
   benchmarkMessages,
   onHoverTable,
@@ -48,6 +57,7 @@ export function ExplainPanel({
   onApplySuggestedIndex,
 }: ExplainPanelProps) {
   const [view, setView] = useState<'tree' | 'flame'>('tree');
+  const numberLocale = locale === 'tr' ? 'tr-TR' : 'en-US';
 
   if (!plan) {
     return (
@@ -64,6 +74,8 @@ export function ExplainPanel({
 
   const diff = baselinePlan ? compareBenchmarks(baselinePlan, plan) : null;
   const maxInclusive = Math.max(plan.root.inclusiveTimeMs, plan.executionTimeMs, 0.01);
+  const [fasterPrefix, fasterSuffix] = splitTemplate(benchmarkMessages.faster, '{ratio}');
+  const [slowerPrefix, slowerSuffix] = splitTemplate(benchmarkMessages.slower, '{ratio}');
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 p-3 lg:flex-row">
@@ -74,11 +86,22 @@ export function ExplainPanel({
             <span>
               {explainMessages.executionTime}:{' '}
               <strong className="text-[var(--ink-primary)]">
-                {plan.executionTimeMs.toFixed(2)} ms
+                <NumberFlow
+                  value={plan.executionTimeMs}
+                  locales={numberLocale}
+                  format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}
+                  suffix=" ms"
+                />
               </strong>
             </span>
             <span className="text-[var(--ink-muted)]">
-              {explainMessages.planningTime}: {plan.planningTimeMs.toFixed(2)} ms
+              {explainMessages.planningTime}:{' '}
+              <NumberFlow
+                value={plan.planningTimeMs}
+                locales={numberLocale}
+                format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}
+                suffix=" ms"
+              />
             </span>
             <span className="hidden text-[var(--ink-muted)] sm:inline">
               {explainMessages.sharedBuffers}:{' '}
@@ -262,38 +285,60 @@ export function ExplainPanel({
               </button>
             </div>
 
-            <div className="mt-2 flex items-center justify-between tabular-nums">
-              <div>
-                <p className="text-[9.5px] uppercase text-[var(--ink-muted)]">
-                  {benchmarkMessages.baselineA}
-                </p>
-                <p className="text-sm font-semibold text-[var(--ink-primary)]">
-                  {diff.baselineMs.toFixed(2)} ms
-                </p>
+            <NumberFlowGroup>
+              <div className="mt-2 flex items-center justify-between tabular-nums">
+                <div>
+                  <p className="text-[9.5px] uppercase text-[var(--ink-muted)]">
+                    {benchmarkMessages.baselineA}
+                  </p>
+                  <p className="text-sm font-semibold text-[var(--ink-primary)]">
+                    <NumberFlow
+                      value={diff.baselineMs}
+                      locales={numberLocale}
+                      format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}
+                      suffix=" ms"
+                    />
+                  </p>
+                </div>
+                <ArrowRight className="h-4 w-4 text-[var(--accent-emerald)]" />
+                <div>
+                  <p className="text-[9.5px] uppercase text-[var(--ink-muted)]">
+                    {benchmarkMessages.runB}
+                  </p>
+                  <p className="text-sm font-semibold text-[var(--accent-emerald)]">
+                    <NumberFlow
+                      value={diff.currentMs}
+                      locales={numberLocale}
+                      format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}
+                      suffix=" ms"
+                    />
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs font-bold text-[var(--accent-emerald)]">
+                    {diff.speedupFactor >= 1.15 ? (
+                      <NumberFlow
+                        value={diff.speedupFactor}
+                        locales={numberLocale}
+                        format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
+                        prefix={fasterPrefix}
+                        suffix={fasterSuffix}
+                      />
+                    ) : diff.speedupFactor <= 0.85 ? (
+                      <NumberFlow
+                        value={1 / diff.speedupFactor}
+                        locales={numberLocale}
+                        format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
+                        prefix={slowerPrefix}
+                        suffix={slowerSuffix}
+                      />
+                    ) : (
+                      benchmarkMessages.unchanged
+                    )}
+                  </p>
+                </div>
               </div>
-              <ArrowRight className="h-4 w-4 text-[var(--accent-emerald)]" />
-              <div>
-                <p className="text-[9.5px] uppercase text-[var(--ink-muted)]">
-                  {benchmarkMessages.runB}
-                </p>
-                <p className="text-sm font-semibold text-[var(--accent-emerald)]">
-                  {diff.currentMs.toFixed(2)} ms
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-xs font-bold text-[var(--accent-emerald)]">
-                  {diff.speedupFactor >= 1.15
-                    ? formatMessage(benchmarkMessages.faster, {
-                        ratio: diff.speedupFactor.toFixed(1),
-                      })
-                    : diff.speedupFactor <= 0.85
-                      ? formatMessage(benchmarkMessages.slower, {
-                          ratio: (1 / diff.speedupFactor).toFixed(1),
-                        })
-                      : benchmarkMessages.unchanged}
-                </p>
-              </div>
-            </div>
+            </NumberFlowGroup>
 
             <div className="mt-2 space-y-0.5 border-t border-[var(--accent-emerald)]/25 pt-2 text-[10.5px] tabular-nums text-[var(--ink-secondary)]">
               <p>

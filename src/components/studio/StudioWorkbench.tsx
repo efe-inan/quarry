@@ -1,5 +1,6 @@
 'use client';
 
+import NumberFlow, { NumberFlowGroup } from '@number-flow/react';
 import {
   Activity,
   ChevronDown,
@@ -118,8 +119,17 @@ function structuralSignature(state: StudioDocumentState): string {
   });
 }
 
+function splitTemplate(template: string, token: string): [string, string] {
+  const idx = template.indexOf(token);
+  if (idx === -1) return ['', ''];
+  return [template.slice(0, idx), template.slice(idx + token.length)];
+}
+
 export function StudioWorkbench() {
-  const { theme, messages, toggleLocale, toggleTheme } = usePreferences();
+  const { locale, theme, messages, toggleLocale, toggleTheme } = usePreferences();
+  const numberLocale = locale === 'tr' ? 'tr-TR' : 'en-US';
+  const [tableCountPrefix, tableCountSuffix] = splitTemplate(messages.canvas.tableCount, '{count}');
+  const [totalRowsPrefix, totalRowsSuffix] = splitTemplate(messages.canvas.totalRows, '{count}');
 
   const crdtRef = useRef<QuarryCrdtDoc | null>(null);
   const syncRef = useRef<RoomSyncManager | null>(null);
@@ -1229,6 +1239,7 @@ export function StudioWorkbench() {
                 baselinePlan={baselinePlan}
                 adviceList={adviceList}
                 applyingIndexId={applyingIndexId}
+                locale={locale}
                 explainMessages={messages.explain}
                 benchmarkMessages={messages.benchmark}
                 onHoverTable={setFocusedTableName}
@@ -1248,6 +1259,7 @@ export function StudioWorkbench() {
                     ? docState.policies.filter((p) => p.tableId === activeRlsTableObj.id)
                     : []
                 }
+                locale={locale}
                 messages={messages.rlsSandbox}
                 personaLabels={messages.rls.personas}
                 onChangeTable={handleRlsTableChange}
@@ -1267,20 +1279,28 @@ export function StudioWorkbench() {
       {/* Bottom Status Bar */}
       <footer className="flex h-7 shrink-0 items-center justify-between gap-3 border-t border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 font-mono text-[10.5px] tabular-nums text-[var(--ink-secondary)]">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="inline-flex items-center gap-1.5">
-            <Database className="h-3 w-3 text-[var(--accent-emerald)]" />
-            <span>
-              {formatMessage(messages.canvas.tableCount, {
-                count: docState?.tables.length ?? 0,
-              })}
+          <NumberFlowGroup>
+            <span className="inline-flex items-center gap-1.5">
+              <Database className="h-3 w-3 text-[var(--accent-emerald)]" />
+              <span>
+                <NumberFlow
+                  value={docState?.tables.length ?? 0}
+                  locales={numberLocale}
+                  prefix={tableCountPrefix}
+                  suffix={tableCountSuffix}
+                />
+              </span>
+              <span className="text-[var(--border-strong)]">·</span>
+              <span>
+                <NumberFlow
+                  value={totalRows}
+                  locales={numberLocale}
+                  prefix={totalRowsPrefix}
+                  suffix={totalRowsSuffix}
+                />
+              </span>
             </span>
-            <span className="text-[var(--border-strong)]">·</span>
-            <span>
-              {formatMessage(messages.canvas.totalRows, {
-                count: totalRows.toLocaleString(),
-              })}
-            </span>
-          </span>
+          </NumberFlowGroup>
           <span className="hidden text-[var(--border-strong)] sm:inline">|</span>
           <span className="hidden truncate sm:inline">
             {messages.toolbar.roomLabel}:{' '}

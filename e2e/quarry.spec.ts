@@ -69,14 +69,15 @@ test.describe('Quarry E2E (Real Chromium + Real PGlite WASM)', () => {
 
     await expect(page.getByTestId('table-card-usage_events')).toContainText('400/10000');
     const visLocator = page.getByTestId('rls-visible-count');
-    await expect(visLocator).not.toHaveText('2,500');
-    const visText = (await visLocator.textContent()) ?? '0';
-    const visNum = Number(visText.replace(/[^0-9]/g, ''));
+    await expect(visLocator).toHaveAttribute('data-value', /^(?!2500$)\d+$/);
+    const visNum = Number((await visLocator.getAttribute('data-value')) ?? '0');
     expect(visNum).toBeGreaterThan(0);
     expect(visNum).toBeLessThan(100);
+    await expect(page.getByRole('button', { name: `Visible Rows (${visNum})` })).toBeVisible();
 
     await page.getByTestId('rls-persona-select').selectOption('anon');
-    await expect(page.getByTestId('rls-visible-count')).toHaveText('0');
+    await expect(visLocator).toHaveAttribute('data-value', '0');
+    await expect(page.getByRole('button', { name: 'Visible Rows (0)' })).toBeVisible();
   });
 
   test('syncs two live tabs over BroadcastChannel and converges after offline partition', async ({
